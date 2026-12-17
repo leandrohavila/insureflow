@@ -6,6 +6,7 @@ import { Bell } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -30,9 +31,11 @@ export function AppNotifications() {
         align="end"
         className="glass-panel avila-crm-canvas w-64 border-white/[0.08] p-1"
       >
-        <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-          Notificações
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+            Notificações
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator className="bg-white/[0.06]" />
         <DropdownMenuItem
           className="cursor-pointer rounded-lg text-sm"

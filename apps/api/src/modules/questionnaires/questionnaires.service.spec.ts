@@ -19,6 +19,14 @@ const insuranceActor: BusinessUnitActor = {
   currentBusinessUnitId: 'bu-insurance',
 };
 
+const adminActor: BusinessUnitActor = {
+  userId: 'user-admin',
+  tenantId,
+  roles: ['admin'],
+  permissions: ['questionnaires:manage', 'business-units:view-all'],
+  currentBusinessUnitId: null,
+};
+
 const requiredField = {
   id: 'field-1',
   key: 'vehicle_model',
@@ -562,6 +570,117 @@ describe('QuestionnairesService lead questionnaire', () => {
         }),
       }),
     );
+  });
+
+  it('E5: ator restrito não cria submission sem lead/cliente/negócio', async () => {
+    const { service, submissionCreate } = createService();
+
+    await expect(
+      service.createSubmission(
+        tenantId,
+        {
+          templateId: 'tpl-auto',
+          status: 'draft',
+          mode: 'EXTERNAL',
+          origin: 'INTERNAL',
+          answers: {},
+        },
+        'user-insurance',
+        insuranceActor,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(submissionCreate).not.toHaveBeenCalled();
+  });
+
+  it('E5: admin pode criar submission anônima (sem lead) e share', async () => {
+    const {
+      service,
+      versionFindFirst,
+      submissionCreate,
+      submissionFindFirst,
+      shareCreate,
+    } = createService();
+    versionFindFirst.mockResolvedValue({
+      id: 'version-e5',
+      versionNumber: 1,
+      definition: {
+        schemaVersion: 1,
+        branch: 'auto',
+        sections: [],
+        fields: [],
+      },
+    });
+    submissionFindFirst.mockResolvedValue({
+      id: 'submission-1',
+      templateId: 'tpl-auto',
+      status: 'draft',
+      answers: {},
+      leadId: null,
+      customerId: null,
+      dealId: null,
+      updatedAt: new Date('2026-11-22T12:00:00.000Z'),
+    });
+
+    const created = await service.createSubmission(
+      tenantId,
+      {
+        templateId: 'tpl-auto',
+        status: 'draft',
+        mode: 'EXTERNAL',
+        origin: 'INTERNAL',
+        answers: {},
+      },
+      'user-admin',
+      adminActor,
+    );
+
+    expect(submissionCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          templateId: 'tpl-auto',
+          templateVersionId: 'version-e5',
+          leadId: undefined,
+          mode: 'EXTERNAL',
+          origin: 'INTERNAL',
+        }),
+      }),
+    );
+    expect(created.templateId).toBe('tpl-auto');
+
+    const share = await service.createShare(
+      tenantId,
+      'submission-1',
+      { expiresInDays: 14 },
+      'user-admin',
+      adminActor,
+    );
+    expect(share.token).toEqual(expect.any(String));
+    expect(shareCreate).toHaveBeenCalled();
+  });
+
+  it('E5: submission concluída não permite vincular lead depois', async () => {
+    const { service, submissionFindFirst, submissionUpdate } = createService();
+    submissionFindFirst.mockResolvedValueOnce({
+      id: 'submission-1',
+      templateId: 'tpl-auto',
+      status: 'completed',
+      answers: { vehicle_model: 'Uno' },
+      leadId: null,
+      customerId: null,
+      dealId: null,
+      updatedAt: new Date('2026-11-22T12:00:00.000Z'),
+    });
+
+    await expect(
+      service.updateSubmission(
+        tenantId,
+        'submission-1',
+        { leadId: 'lead-auto' },
+        'user-admin',
+        adminActor,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(submissionUpdate).not.toHaveBeenCalled();
   });
 
   it('recusa template de outra unidade de negócio do lead', async () => {

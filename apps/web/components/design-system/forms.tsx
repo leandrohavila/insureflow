@@ -2,8 +2,14 @@ import { cloneElement, isValidElement, type ComponentProps, type ReactNode } fro
 
 import { cn } from "@/lib/utils"
 
-export const formSelectClassName =
-  "flex h-9 w-full min-w-0 truncate rounded-md border border-input bg-popover px-3 py-1 text-sm text-foreground shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+/** Controle de formulário comercial (E12.2) — alinhado a Input/Select CRM. */
+export const formControlClassName =
+  "flex h-9 w-full min-w-0 rounded-lg border border-[var(--commercial-border)] bg-[var(--commercial-card)] px-3 py-1 text-sm text-[var(--commercial-ink)] shadow-none outline-none transition-colors placeholder:text-[var(--commercial-muted)] focus-visible:border-[var(--avila-navy-900)] focus-visible:ring-[3px] focus-visible:ring-[var(--avila-navy-900)]/20 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20"
+
+export const formSelectClassName = cn(
+  formControlClassName,
+  "truncate appearance-none",
+)
 
 export type FormSelectOption = {
   label: string

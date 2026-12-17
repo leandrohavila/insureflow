@@ -1,4 +1,8 @@
-import type { QuestionnaireSubmissionStatus } from "@/lib/data-access/modules/questionnaires"
+import type { StatusPillTone } from "@/components/crm/primitives"
+import type {
+  QuestionnaireOrigin,
+  QuestionnaireSubmissionStatus,
+} from "@/lib/data-access/modules/questionnaires"
 
 export const questionnaireStatusLabels: Record<
   QuestionnaireSubmissionStatus,
@@ -15,6 +19,7 @@ export const questionnaireStatusLabels: Record<
   archived: "Arquivado",
 }
 
+/** Estilos legados (canvas escuro) — preferir `questionnaireStatusTone` + StatusPill. */
 export const questionnaireStatusStyles: Record<
   QuestionnaireSubmissionStatus,
   string
@@ -28,4 +33,28 @@ export const questionnaireStatusStyles: Record<
   expired: "border-zinc-400/30 bg-zinc-500/10 text-zinc-300",
   cancelled: "border-zinc-400/30 bg-zinc-500/10 text-zinc-300",
   archived: "border-amber-400/30 bg-amber-500/10 text-amber-200",
+}
+
+export const questionnaireStatusTone: Record<
+  QuestionnaireSubmissionStatus,
+  StatusPillTone
+> = {
+  draft: "neutral",
+  in_progress: "info",
+  pending_client: "warn",
+  submitted: "brand",
+  reviewed: "brand",
+  completed: "success",
+  expired: "neutral",
+  cancelled: "neutral",
+  archived: "warn",
+}
+
+export const questionnaireOriginLabels: Record<QuestionnaireOrigin, string> = {
+  SITE: "Site",
+  INSTAGRAM: "Instagram",
+  WHATSAPP: "WhatsApp",
+  INTERNAL: "Link direto",
+  PHONE: "Telefone",
+  INDICATION: "Indicação",
 }

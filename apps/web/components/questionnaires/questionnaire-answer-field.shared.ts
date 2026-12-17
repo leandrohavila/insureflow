@@ -8,6 +8,29 @@ export type QuestionnaireAnswerFieldProps = {
   registerRef?: (element: HTMLDivElement | null) => void
   required?: boolean
   disabled?: boolean
+  /** Controles mais altos para toque (formulário público). */
+  density?: "default" | "comfortable"
+}
+
+export function resolveFieldAutoComplete(field: QuestionnaireField): string | undefined {
+  const key = field.key.toLowerCase()
+  if (field.type === "EMAIL" || key.includes("email") || key.includes("e-mail")) {
+    return "email"
+  }
+  if (field.type === "PHONE" || key.includes("phone") || key.includes("telefone")) {
+    return "tel"
+  }
+  if (key.includes("cpf")) return "off"
+  if (
+    key.includes("full_name") ||
+    key.includes("nome") ||
+    key === "name" ||
+    key.endsWith("_name")
+  ) {
+    return "name"
+  }
+  if (key.includes("cep") || key.includes("postal")) return "postal-code"
+  return undefined
 }
 
 function slugifyOptionValue(value: string) {

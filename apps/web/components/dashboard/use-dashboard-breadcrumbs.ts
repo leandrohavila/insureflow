@@ -14,7 +14,7 @@ const REAL_ESTATE_LABELS: Record<string, string> = {
 
 const CRM_LABELS: Record<string, string> = {
   negocios: "Pipeline",
-  "dashboard-360": "Customer 360",
+  "dashboard-360": "Dashboard 360",
   "customer-360": "Customer 360",
   importacoes: "Importações",
 }
@@ -67,7 +67,7 @@ export function useDashboardBreadcrumbs(): { label: string; href?: string }[] {
     if (sub) {
       crumbs.push({
         label: CRM_LABELS[sub] ?? getNavTitle(sub) ?? sub,
-        href: `/crm/${sub}`,
+        href: sub === "customer-360" ? "/crm/clientes" : `/crm/${sub}`,
       })
     }
     return crumbs

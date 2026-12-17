@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 
 import {
   getFieldOptions,
+  resolveFieldAutoComplete,
   type QuestionnaireAnswerFieldProps,
 } from "./questionnaire-answer-field.shared"
 
@@ -24,23 +25,28 @@ export function QuestionnaireAnswerField({
   registerRef,
   required,
   disabled = false,
+  density = "default",
 }: QuestionnaireAnswerFieldProps) {
   const isRequired = required ?? field.required
+  const comfortable = density === "comfortable"
   const label = (
-    <span className="text-sm font-medium">
+    <span className={cn("font-medium", comfortable ? "text-[15px]" : "text-sm")}>
       {field.label}
       {isRequired ? <span className="text-destructive"> *</span> : null}
     </span>
   )
   const invalid = Boolean(error)
+  const controlHeight = comfortable ? "min-h-12 text-base" : "min-h-9 text-sm"
   const fieldClass = cn(
-    "w-full rounded-lg border bg-input/20 px-2.5 py-2 text-sm outline-none transition-colors focus-visible:ring-3",
+    "w-full rounded-lg border bg-[var(--commercial-card)] px-3 py-2 outline-none transition-colors focus-visible:ring-3",
+    controlHeight,
     invalid
       ? "border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/25"
-      : "border-input/80 focus-visible:border-primary/40 focus-visible:ring-primary/20",
+      : "border-[var(--commercial-border)] focus-visible:border-[var(--avila-navy-900)] focus-visible:ring-[var(--avila-navy-900)]/20",
   )
   const mask = getFieldMask(field)
   const options = getFieldOptions(field)
+  const autoComplete = resolveFieldAutoComplete(field)
   const errorMessage = error ? (
     <p className="text-xs text-destructive" role="alert">
       {error}
@@ -53,6 +59,61 @@ export function QuestionnaireAnswerField({
     </div>
   )
 
+  if (field.type === "FILE") {
+    const currentName =
+      typeof value === "string"
+        ? value
+        : value && typeof value === "object" && "name" in value
+          ? String((value as { name?: unknown }).name ?? "")
+          : ""
+    const accept =
+      typeof field.settings?.accept === "string"
+        ? field.settings.accept
+        : "image/*,application/pdf,.pdf"
+    const allowCamera =
+      field.settings?.capture === true ||
+      String(field.settings?.capture ?? "").toLowerCase() === "environment" ||
+      /foto|imagem|camera|câmera/i.test(field.label)
+    return wrap(
+      <label className="block space-y-2 sm:col-span-2">
+        {label}
+        <Input
+          type="file"
+          accept={accept}
+          capture={allowCamera ? "environment" : undefined}
+          disabled={disabled}
+          aria-invalid={invalid}
+          className={cn(comfortable && "min-h-12 py-2.5 text-base")}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (!file) {
+              onChange(null)
+              return
+            }
+            // Contrato público atual aceita JSON de respostas — guarda metadados do arquivo.
+            onChange({
+              name: file.name,
+              size: file.size,
+              type: file.type,
+            })
+          }}
+        />
+        {currentName ? (
+          <span className="text-xs text-[var(--commercial-muted)]">
+            Selecionado: {currentName}
+          </span>
+        ) : null}
+        {errorMessage}
+        {field.helpText && !error ? (
+          <span className="text-xs text-[var(--commercial-muted)]">
+            {field.helpText}
+          </span>
+        ) : null}
+      </label>,
+      "sm:col-span-2",
+    )
+  }
+
   if (field.type === "TEXTAREA") {
     return wrap(
       <label className="block space-y-2 sm:col-span-2">
@@ -63,11 +124,18 @@ export function QuestionnaireAnswerField({
           placeholder={field.placeholder ?? undefined}
           aria-invalid={invalid}
           disabled={disabled}
-          className={cn(fieldClass, "min-h-24 resize-y", disabled && "opacity-60")}
+          autoComplete={autoComplete}
+          className={cn(
+            fieldClass,
+            "min-h-28 resize-y",
+            disabled && "opacity-60",
+          )}
         />
         {errorMessage}
         {field.helpText && !error ? (
-          <span className="text-xs text-muted-foreground">{field.helpText}</span>
+          <span className="text-xs text-[var(--commercial-muted)]">
+            {field.helpText}
+          </span>
         ) : null}
       </label>,
       "sm:col-span-2",
@@ -78,16 +146,20 @@ export function QuestionnaireAnswerField({
     return wrap(
       <fieldset className="space-y-2" aria-invalid={invalid} tabIndex={invalid ? -1 : undefined}>
         {label}
-        <SelectOptionsBox invalid={invalid}>
+        <SelectOptionsBox invalid={invalid} comfortable={comfortable}>
           {options.length > 0 ? (
             options.map((option) => (
               <label
                 key={option.value}
-                className="flex items-center gap-2 text-sm"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-2 py-2 text-[var(--commercial-ink)]",
+                  comfortable ? "min-h-11 text-[15px]" : "text-sm",
+                )}
               >
                 <input
                   type="radio"
                   name={field.id}
+                  className={comfortable ? "size-4" : undefined}
                   checked={value === option.value}
                   disabled={disabled}
                   onChange={() => onChange(option.value)}
@@ -96,7 +168,7 @@ export function QuestionnaireAnswerField({
               </label>
             ))
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[var(--commercial-muted)]">
               Nenhuma opção cadastrada.
             </p>
           )}
@@ -111,15 +183,19 @@ export function QuestionnaireAnswerField({
     return wrap(
       <fieldset className="space-y-2" aria-invalid={invalid} tabIndex={invalid ? -1 : undefined}>
         {label}
-        <SelectOptionsBox invalid={invalid}>
+        <SelectOptionsBox invalid={invalid} comfortable={comfortable}>
           {options.length > 0 ? (
             options.map((option) => (
               <label
                 key={option.value}
-                className="flex items-center gap-2 text-sm"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-2 py-2 text-[var(--commercial-ink)]",
+                  comfortable ? "min-h-11 text-[15px]" : "text-sm",
+                )}
               >
                 <input
                   type="checkbox"
+                  className={comfortable ? "size-4" : undefined}
                   checked={selected.includes(option.value)}
                   disabled={disabled}
                   onChange={(event) => {
@@ -134,7 +210,7 @@ export function QuestionnaireAnswerField({
               </label>
             ))
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-[var(--commercial-muted)]">
               Nenhuma opção cadastrada.
             </p>
           )}
@@ -153,12 +229,7 @@ export function QuestionnaireAnswerField({
           onChange={(event) => onChange(event.target.value === "true")}
           aria-invalid={invalid}
           disabled={disabled}
-          className={cn(
-            "flex h-9 w-full rounded-md border bg-background/40 px-3 py-1 text-sm shadow-xs outline-none transition-colors focus-visible:ring-[3px]",
-            invalid
-              ? "border-destructive/70 focus-visible:border-destructive focus-visible:ring-destructive/25"
-              : "border-input focus-visible:border-ring focus-visible:ring-ring/50",
-          )}
+          className={cn(fieldClass, disabled && "opacity-60")}
         >
           <option value="false">Não</option>
           <option value="true">Sim</option>
@@ -178,13 +249,26 @@ export function QuestionnaireAnswerField({
           : "text"
 
   const isDate = isDateField(field)
+  const inputMode =
+    isDate || mask === "cpf" || mask === "cnpj" || mask === "cep" || mask === "phone"
+      ? ("numeric" as const)
+      : mask === "plate"
+        ? ("text" as const)
+        : field.type === "EMAIL"
+          ? ("email" as const)
+          : field.type === "PHONE"
+            ? ("tel" as const)
+            : field.type === "NUMBER" || field.type === "CURRENCY"
+              ? ("decimal" as const)
+              : undefined
 
   return wrap(
     <label className="block space-y-2">
       {label}
       <Input
         type={isDate ? "text" : inputType}
-        inputMode={isDate ? "numeric" : undefined}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
         maxLength={isDate ? 10 : undefined}
         value={String(value ?? "")}
         disabled={disabled}
@@ -196,11 +280,16 @@ export function QuestionnaireAnswerField({
         }}
         placeholder={isDate ? "DD/MM/AAAA" : (field.placeholder ?? undefined)}
         aria-invalid={invalid}
-        className={invalid ? "border-destructive/70 focus-visible:ring-destructive/25" : undefined}
+        className={cn(
+          comfortable && "min-h-12 text-base md:text-base",
+          invalid ? "border-destructive/70 focus-visible:ring-destructive/25" : undefined,
+        )}
       />
       {errorMessage}
       {field.helpText && !error ? (
-        <span className="text-xs text-muted-foreground">{field.helpText}</span>
+        <span className="text-xs text-[var(--commercial-muted)]">
+          {field.helpText}
+        </span>
       ) : null}
     </label>,
   )
@@ -208,16 +297,21 @@ export function QuestionnaireAnswerField({
 
 function SelectOptionsBox({
   invalid,
+  comfortable,
   children,
 }: {
   invalid: boolean
+  comfortable?: boolean
   children: React.ReactNode
 }) {
   return (
     <div
       className={cn(
-        "space-y-2 rounded-lg border bg-white/[0.03] p-3",
-        invalid ? "border-destructive/70" : "border-white/[0.08]",
+        "space-y-1 rounded-lg border bg-[var(--commercial-card)]",
+        comfortable ? "p-2" : "p-3",
+        invalid
+          ? "border-destructive/70"
+          : "border-[var(--commercial-border)]",
       )}
     >
       {children}

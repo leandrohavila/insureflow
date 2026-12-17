@@ -37,6 +37,8 @@ export type QuoteComparisonTableProps = {
   density?: "default" | "compact"
   emptyTitle?: string
   emptyDescription?: string
+  /** Destaca a linha com menor prêmio no comparativo. */
+  highlightLowestPremium?: boolean
 }
 
 function formatCoverages(coverages: string[]) {
@@ -56,20 +58,40 @@ export function QuoteComparisonTable({
   density = "compact",
   emptyTitle = "Nenhuma linha de cotação",
   emptyDescription = "Adicione seguradoras ao comparativo para visualizar opções lado a lado.",
+  highlightLowestPremium = false,
 }: QuoteComparisonTableProps) {
+  const lowestPremium = useMemo(() => {
+    if (!highlightLowestPremium || lines.length === 0) return null
+    const values = lines
+      .map((line) => line.premiumValue)
+      .filter((value) => Number.isFinite(value))
+    return values.length ? Math.min(...values) : null
+  }, [highlightLowestPremium, lines])
+
   const columns = useMemo<DataTableColumn<QuoteLine>[]>(
     () => [
       {
         key: "insurer",
         header: "Seguradora",
-        render: (row) => (
-          <div>
-            <p className="font-medium tracking-[-0.02em]">{row.insurer}</p>
-            {row.product ? (
-              <p className="text-[10px] text-muted-foreground">{row.product}</p>
-            ) : null}
-          </div>
-        ),
+        render: (row) => {
+          const isLowest =
+            lowestPremium != null && row.premiumValue === lowestPremium
+          return (
+            <div>
+              <p className="font-semibold tracking-[-0.02em] text-[#10294B]">
+                {row.insurer}
+                {isLowest ? (
+                  <span className="ml-2 rounded-full bg-[#E7F3EA] px-2 py-0.5 text-[10px] font-semibold text-[#1F6B3A]">
+                    Melhor prêmio
+                  </span>
+                ) : null}
+              </p>
+              {row.product ? (
+                <p className="text-[11px] text-[#5C6578]">{row.product}</p>
+              ) : null}
+            </div>
+          )
+        },
       },
       {
         key: "plan",
@@ -82,7 +104,7 @@ export function QuoteComparisonTable({
         header: "Coberturas",
         hideOnMobile: true,
         render: (row) => (
-          <span className="text-muted-foreground">
+          <span className="text-[#5C6578]" title={row.coverages.join(", ")}>
             {formatCoverages(row.coverages)}
           </span>
         ),
@@ -105,11 +127,21 @@ export function QuoteComparisonTable({
       {
         key: "premium",
         header: "Valor",
-        render: (row) => (
-          <span className="font-medium tabular-nums">
-            {formatCurrency(row.premiumValue)}
-          </span>
-        ),
+        render: (row) => {
+          const isLowest =
+            lowestPremium != null && row.premiumValue === lowestPremium
+          return (
+            <span
+              className={
+                isLowest
+                  ? "font-semibold tabular-nums text-[#1F6B3A]"
+                  : "font-semibold tabular-nums text-[#10294B]"
+              }
+            >
+              {formatCurrency(row.premiumValue)}
+            </span>
+          )
+        },
       },
       {
         key: "status",
@@ -129,16 +161,16 @@ export function QuoteComparisonTable({
         header: "Selecionada",
         render: (row) =>
           row.isSelected ? (
-            <span className="inline-flex items-center gap-1 text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-[#1F6B3A]">
               <CheckCircle2 className="size-3.5" aria-hidden />
               Sim
             </span>
           ) : (
-            <span className="text-muted-foreground">—</span>
+            <span className="text-[#5C6578]">—</span>
           ),
       },
     ],
-    [],
+    [lowestPremium],
   )
 
   return (

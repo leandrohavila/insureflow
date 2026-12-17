@@ -7,6 +7,7 @@ export * as customersDataAccess from "./customers";
 export * as leadFollowUpsDataAccess from "./lead-follow-ups";
 export * as leadLossReasonsDataAccess from "./lead-loss-reasons";
 export * as leadsDataAccess from "./leads";
+export * as policiesDataAccess from "./policies";
 export * as policyRenewalsDataAccess from "./policy-renewals";
 export * as propertiesDataAccess from "./properties";
 export * as questionnairesDataAccess from "./questionnaires";

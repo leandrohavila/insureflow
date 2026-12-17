@@ -78,10 +78,16 @@ describe('questionário público por link', () => {
             status: 'pending_client',
             answers: { brand: 'Fiat' },
             branch: 'auto',
+            origin: 'INTERNAL',
             templateId: 'template-a',
             leadId: 'lead-a',
+            dealId: null,
+            businessUnitId: 'bu-a',
             startedAt: null,
-            template: { name: 'Questionário Automóvel' },
+            template: {
+              name: 'Questionário Automóvel',
+              businessUnitId: 'bu-a',
+            },
             templateVersion: {
               tenantId: tenantA,
               versionNumber: 1,
@@ -104,10 +110,16 @@ describe('questionário público por link', () => {
             status: 'in_progress',
             answers: { brand: 'OutroTenant' },
             branch: 'auto',
+            origin: 'SITE',
             templateId: 'template-b',
             leadId: 'lead-b',
+            dealId: null,
+            businessUnitId: 'bu-b',
             startedAt: new Date(),
-            template: { name: 'Questionário Automóvel' },
+            template: {
+              name: 'Questionário Automóvel',
+              businessUnitId: 'bu-b',
+            },
             templateVersion: {
               tenantId: tenantB,
               versionNumber: 3,
@@ -119,12 +131,31 @@ describe('questionário público por link', () => {
     ]);
     const updates: Array<Record<string, unknown>> = [];
     const audits: Array<Record<string, unknown>> = [];
-    const touchLastContact = jest.fn();
+    const touchLastContact = jest.fn().mockResolvedValue(undefined);
+    const createLead = jest.fn().mockResolvedValue({
+      id: 'lead-new',
+      dealId: null,
+      businessUnitId: 'bu-a',
+    });
+    const findDuplicates = jest.fn().mockResolvedValue({ data: [] });
+    const convertLead = jest.fn().mockResolvedValue({
+      lead: { id: 'lead-new', dealId: 'deal-1' },
+      deal: { id: 'deal-1' },
+    });
     const syncQuotes = jest.fn();
     const publish = jest
       .fn()
       .mockResolvedValue({ id: 'activity-1', created: true });
     const prisma = {
+      lead: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      userBusinessUnit: {
+        findFirst: jest.fn().mockResolvedValue({ businessUnitId: 'bu-a' }),
+      },
+      businessUnit: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'bu-a' }),
+      },
       questionnaireShare: {
         findUnique: jest.fn(
           ({ where }: { where: { tokenHash: string } }) =>
@@ -170,6 +201,7 @@ describe('questionário público por link', () => {
           name: 'Questionário Automóvel',
           status: 'active',
           version: 4,
+          businessUnitId: 'bu-a',
           settings: { engineVersion: 2, rules: [] },
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -206,7 +238,7 @@ describe('questionário público por link', () => {
     };
     const service = new QuestionnairesService(
       prisma as never,
-      { touchLastContact } as never,
+      { touchLastContact, createLead, findDuplicates, convertLead } as never,
       { publish } as never,
       { syncComparisonFromSubmission: syncQuotes } as never,
       {} as never,
@@ -218,9 +250,13 @@ describe('questionário público por link', () => {
       updates,
       audits,
       touchLastContact,
+      createLead,
+      findDuplicates,
+      convertLead,
       syncQuotes,
       publish,
       shares,
+      prisma,
     };
   }
 
@@ -338,7 +374,7 @@ describe('questionário público por link', () => {
         vehicle_condition: 'new',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(touchLastContact).not.toHaveBeenCalled();
+    expect(touchLastContact).toHaveBeenCalledWith(tenantA, 'lead-a');
     expect(syncQuotes).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -347,6 +383,133 @@ describe('questionário público por link', () => {
       }),
     );
     expect(JSON.stringify(publish.mock.calls[0]?.[0])).not.toContain('Fiat');
+  });
+
+  it('E6: cria Lead novo, vincula submission e converte para o Pipeline', async () => {
+    const {
+      service,
+      tokenA,
+      shares,
+      createLead,
+      findDuplicates,
+      convertLead,
+      updates,
+      touchLastContact,
+    } = createHarness();
+    const share = shares.get(hashQuestionnaireShareToken(tokenA));
+    if (!share) throw new Error('share ausente');
+    const submission = share.submission as {
+      leadId: string | null;
+      origin: string;
+      templateVersion: { definition: { fields: unknown[] } };
+    };
+    submission.leadId = null;
+    submission.origin = 'WHATSAPP';
+    submission.templateVersion.definition.fields.push(
+      field('full_name', 'Nome completo', { required: true, order: 10 }),
+      field('cpf', 'CPF', {
+        required: true,
+        order: 11,
+        settings: {
+          section: 'vehicle_identification',
+          sectionTitle: 'Dados do veículo',
+          mask: 'cpf',
+        },
+      }),
+      field('email', 'E-mail', { type: 'EMAIL', order: 12 }),
+      field('phone', 'Telefone', { type: 'PHONE', order: 13 }),
+    );
+
+    const completed = await service.completePublicQuestionnaire(tokenA, {
+      brand: 'Fiat',
+      vehicle_condition: 'new',
+      full_name: 'Interessado Novo E6',
+      cpf: '529.982.247-25',
+      email: 'novo.e6@example.com',
+      phone: '34991924025',
+    });
+
+    expect(completed.state).toBe('completed');
+    expect(findDuplicates).toHaveBeenCalled();
+    expect(createLead).toHaveBeenCalledWith(
+      tenantA,
+      expect.objectContaining({
+        name: 'Interessado Novo E6',
+        email: 'novo.e6@example.com',
+        phone: '34991924025',
+        document: '52998224725',
+        documentType: 'cpf',
+        source: 'whatsapp',
+        status: 'new',
+      }),
+      expect.objectContaining({ userId: 'broker-a' }),
+      expect.any(Object),
+    );
+    expect(updates.at(-1)).toEqual(
+      expect.objectContaining({
+        status: 'completed',
+        leadId: 'lead-new',
+      }),
+    );
+    expect(convertLead).toHaveBeenCalledWith(tenantA, 'lead-new', {
+      businessUnitId: 'bu-a',
+    });
+    expect(touchLastContact).toHaveBeenCalledWith(tenantA, 'lead-new');
+  });
+
+  it('E6: reutiliza Lead duplicado por documento sem sobrescrever nem reconverter', async () => {
+    const {
+      service,
+      tokenA,
+      shares,
+      createLead,
+      findDuplicates,
+      convertLead,
+      updates,
+      prisma,
+    } = createHarness();
+    const share = shares.get(hashQuestionnaireShareToken(tokenA));
+    if (!share) throw new Error('share ausente');
+    const submission = share.submission as {
+      leadId: string | null;
+      templateVersion: { definition: { fields: unknown[] } };
+    };
+    submission.leadId = null;
+    submission.templateVersion.definition.fields.push(
+      field('full_name', 'Nome completo', { order: 10 }),
+      field('cpf', 'CPF', {
+        order: 11,
+        settings: {
+          section: 'vehicle_identification',
+          sectionTitle: 'Dados do veículo',
+          mask: 'cpf',
+        },
+      }),
+    );
+    findDuplicates.mockResolvedValueOnce({
+      data: [{ id: 'lead-dup', name: 'Já cadastrado' }],
+    });
+    prisma.lead.findFirst.mockResolvedValueOnce({
+      id: 'lead-dup',
+      dealId: 'deal-existing',
+      businessUnitId: 'bu-a',
+    });
+
+    await service.completePublicQuestionnaire(tokenA, {
+      brand: 'Fiat',
+      vehicle_condition: 'new',
+      full_name: 'Nome Diferente',
+      cpf: '529.982.247-25',
+    });
+
+    expect(createLead).not.toHaveBeenCalled();
+    expect(convertLead).not.toHaveBeenCalled();
+    expect(updates.at(-1)).toEqual(
+      expect.objectContaining({
+        status: 'completed',
+        leadId: 'lead-dup',
+      }),
+    );
   });
 
   it('exige a placa só quando a versão diz que o veículo é usado', async () => {

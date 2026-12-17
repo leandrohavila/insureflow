@@ -14,7 +14,12 @@ import {
 import { ActivityTimeline } from "@/components/activities/activity-timeline"
 import { FormSelect } from "@/components/design-system"
 import { LeadQuestionnairesPanel } from "@/components/leads/lead-questionnaires-panel"
+import {
+  LEAD_STATUS_LABEL,
+  LEAD_STATUS_TONE,
+} from "@/components/leads/lead-shared"
 import { crmFilterChipClass } from "@/components/crm/crm-controls"
+import { StatusPill } from "@/components/crm/primitives"
 import { Button } from "@/components/ui/button"
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon"
 import {
@@ -58,23 +63,6 @@ import {
   leadWhatsAppHref,
 } from "@/lib/leads/lead-operational-signals"
 import { cn } from "@/lib/utils"
-
-const STATUS_LABEL: Record<Lead["status"], string> = {
-  new: "Novo",
-  contacted: "Contatado",
-  qualified: "Qualificado",
-  converted: "Convertido",
-  lost: "Perdido",
-}
-
-const STATUS_BADGE: Record<Lead["status"], string> = {
-  new: "border-[var(--avila-navy-900)]/20 bg-white text-[var(--avila-navy-900)]",
-  contacted: "border-info/30 bg-info/12 text-info",
-  qualified:
-    "border-[var(--avila-gold-600)]/45 bg-[var(--avila-gold-600)]/16 text-[var(--avila-navy-900)]",
-  converted: "border-success/30 bg-success/20 text-success",
-  lost: "border-destructive/30 bg-destructive/12 text-destructive",
-}
 
 const SECTIONS = [
   { id: "lead-detail-identity", label: "Cadastro" },
@@ -227,6 +215,7 @@ type LeadDetailSheetProps = {
     lead: Lead,
     submission: QuestionnaireSubmission,
   ) => void
+  onShareIntelligentQuestionnaire?: (lead: Lead) => void
   onViewQuestionnaire?: (submissionId: string) => void
 }
 
@@ -247,6 +236,7 @@ export function LeadDetailSheet({
   onOpenDeal,
   onStartIntelligentQuestionnaire,
   onContinueIntelligentQuestionnaire,
+  onShareIntelligentQuestionnaire,
   onViewQuestionnaire,
 }: LeadDetailSheetProps) {
   const detailQuery = useLead(open && lead ? lead.id : null)
@@ -326,51 +316,76 @@ export function LeadDetailSheet({
       >
         {current && actions && pipeline ? (
           <div className="flex h-full min-h-0 flex-col">
-            <SheetHeader className="shrink-0 gap-2 border-b border-border bg-white px-5! py-4! pr-12!">
-              <SheetTitle className="text-lg font-semibold tracking-tight text-[var(--avila-navy-900)]">
-                {current.name}
-              </SheetTitle>
-              <SheetDescription className="sr-only">
-                Detalhes do lead {current.name}
-              </SheetDescription>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span
-                  className={cn(
-                    "rounded-full border px-2! py-0.5! font-semibold",
-                    STATUS_BADGE[current.status],
-                  )}
-                >
-                  {STATUS_LABEL[current.status]}
-                </span>
-                <span className="text-muted-foreground">
-                  Origem: {current.source?.trim() || LEAD_DETAIL_EMPTY}
-                </span>
+            <SheetHeader className="shrink-0 gap-3 border-b border-[var(--commercial-border)] bg-[var(--commercial-card)] px-5! py-4! pr-12!">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1.5">
+                  <SheetTitle className="text-lg font-semibold tracking-tight text-[var(--commercial-ink)]">
+                    {current.name}
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">
+                    Detalhes do lead {current.name}
+                  </SheetDescription>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <StatusPill
+                      tone={LEAD_STATUS_TONE[current.status]}
+                      size="sm"
+                    >
+                      {LEAD_STATUS_LABEL[current.status]}
+                    </StatusPill>
+                    <span className="text-[var(--commercial-muted)]">
+                      Origem: {current.source?.trim() || LEAD_DETAIL_EMPTY}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[var(--commercial-ink)]">
+                    Responsável: {owner || LEAD_DETAIL_EMPTY}
+                  </p>
+                  {createdAt ? (
+                    <p className="text-xs text-[var(--commercial-muted)]">
+                      Cadastro em {createdAt}
+                    </p>
+                  ) : null}
+                </div>
+                {pipeline.showOpenDeal && current.dealId && canViewDeals ? (
+                  <Button
+                    type="button"
+                    variant="crmPrimary"
+                    size="sm"
+                    onClick={() => onOpenDeal(current.dealId!)}
+                  >
+                    <ExternalLink className="size-3.5" />
+                    Abrir negócio
+                  </Button>
+                ) : null}
               </div>
-              <p className="text-sm text-[var(--avila-navy-900)]">
-                Responsável: {owner || LEAD_DETAIL_EMPTY}
-              </p>
-              {createdAt ? (
-                <p className="text-xs text-muted-foreground">
-                  Cadastro em {createdAt}
-                </p>
-              ) : null}
-              <p
+              <div
                 className={cn(
-                  "text-sm",
+                  "rounded-lg border px-3! py-2.5!",
                   nextAction.scheduled
-                    ? "font-medium text-[var(--avila-navy-900)]"
-                    : "text-muted-foreground",
+                    ? "border-[var(--commercial-accent)]/40 bg-[var(--commercial-hover)]"
+                    : "border-[var(--commercial-border)] bg-[var(--avila-ivory)]",
                 )}
               >
-                {nextAction.scheduled
-                  ? `Próxima ação: ${nextAction.label}${
-                      nextAction.at
-                        ? ` · ${formatLeadDetailDate(nextAction.at) ?? ""}`
-                        : ""
-                    }`
-                  : "Sem próxima ação"}
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
+                <p className="text-[11px] font-semibold tracking-wide text-[var(--commercial-muted)] uppercase">
+                  Próxima ação comercial
+                </p>
+                <p
+                  className={cn(
+                    "mt-1 text-sm",
+                    nextAction.scheduled
+                      ? "font-medium text-[var(--commercial-ink)]"
+                      : "text-[var(--commercial-muted)]",
+                  )}
+                >
+                  {nextAction.scheduled
+                    ? `${nextAction.label}${
+                        nextAction.at
+                          ? ` · ${formatLeadDetailDate(nextAction.at) ?? ""}`
+                          : ""
+                      }`
+                    : "Sem próxima ação agendada"}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
                 {actions.schedule ? (
                   <Button
                     type="button"
@@ -437,7 +452,7 @@ export function LeadDetailSheet({
                   </Button>
                 ) : null}
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-[var(--commercial-muted)]">
                 Ligar, WhatsApp e e-mail só abrem o aplicativo. O histórico
                 muda quando o contato é registrado.
               </p>
@@ -676,6 +691,11 @@ export function LeadDetailSheet({
                     onContinueIntelligentQuestionnaire
                       ? (submission) =>
                           onContinueIntelligentQuestionnaire(current, submission)
+                      : undefined
+                  }
+                  onShareNew={
+                    onShareIntelligentQuestionnaire
+                      ? () => onShareIntelligentQuestionnaire(current)
                       : undefined
                   }
                   onView={onViewQuestionnaire}

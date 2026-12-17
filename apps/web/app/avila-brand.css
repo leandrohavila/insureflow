@@ -37,6 +37,34 @@
   --avila-action-disabled-foreground: #5c6578;
   --avila-action-focus: #c09048;
 
+  /*
+   * E12.2 — aliases comerciais (fonte única).
+   * Páginas e shells devem preferir estas vars a HEX literais.
+   */
+  --commercial-ink: var(--avila-navy-900);
+  --commercial-muted: #5c6578;
+  --commercial-border: #d6cfc4;
+  --commercial-card: #ffffff;
+  --commercial-hover: #fbf6ef;
+  --commercial-shadow: 0 1px 2px rgb(16 41 75 / 0.04);
+  --commercial-accent: var(--avila-gold-600);
+
+  /* Status pills legíveis no canvas ivory (soft/outline). */
+  --crm-pill-neutral-bg: #f3eee6;
+  --crm-pill-neutral-fg: var(--avila-navy-900);
+  --crm-pill-brand-bg: color-mix(in srgb, var(--avila-navy-900) 12%, transparent);
+  --crm-pill-brand-fg: var(--avila-navy-900);
+  --crm-pill-info-bg: #e7eef6;
+  --crm-pill-info-fg: #1d3f68;
+  --crm-pill-success-bg: #e7f3ea;
+  --crm-pill-success-fg: #1f6b3a;
+  --crm-pill-warn-bg: #f8efdf;
+  --crm-pill-warn-fg: #8a6230;
+  --crm-pill-danger-bg: #f8e8e6;
+  --crm-pill-danger-fg: #9f2d2d;
+  --crm-pill-violet-bg: #efe8f8;
+  --crm-pill-violet-fg: #5b3d8a;
+
   /* Light mode (default when .light on html) */
   --background: var(--avila-ivory);
   --foreground: var(--avila-navy-900);
@@ -55,7 +83,7 @@
   --accent-foreground: var(--avila-navy-900);
 
   --ring: var(--avila-gold-600);
-  --border: #d6cfc4;
+  --border: var(--commercial-border);
   --input: #ebe5dc;
 
   --sidebar: var(--avila-navy-950);
@@ -183,7 +211,7 @@ html.avila-nav-chrome {
     --foreground: var(--avila-navy-900);
     --muted-foreground: #5c6578;
     --background: var(--avila-paper);
-    --border: #d6cfc4;
+    --border: var(--commercial-border);
     --ring: var(--avila-gold-600);
     backdrop-filter: none;
   }
@@ -409,7 +437,7 @@ html.avila-nav-chrome {
   --accent: #e4ddd2;
   --accent-foreground: var(--avila-navy-900);
   --ring: var(--avila-gold-600);
-  --border: #d6cfc4;
+  --border: var(--commercial-border);
   --input: #ebe5dc;
   --destructive: oklch(0.52 0.2 25);
   --destructive-foreground: oklch(0.99 0.01 25);
@@ -455,7 +483,7 @@ html.avila-nav-chrome {
   --accent: #e4ddd2;
   --accent-foreground: var(--avila-navy-900);
   --ring: var(--avila-gold-600);
-  --border: #d6cfc4;
+  --border: var(--commercial-border);
   --input: #ebe5dc;
   --destructive: oklch(0.52 0.2 25);
   --destructive-foreground: oklch(0.99 0.01 25);
@@ -555,7 +583,7 @@ html.avila-nav-chrome {
   --primary-foreground: var(--avila-ivory);
   --muted: #ebe5dc;
   --muted-foreground: #5c6578;
-  --border: #d6cfc4;
+  --border: var(--commercial-border);
   --crm-surface-base: var(--avila-ivory);
   --crm-surface-panel: #ffffff;
   --crm-surface-panel-hover: var(--avila-ivory);

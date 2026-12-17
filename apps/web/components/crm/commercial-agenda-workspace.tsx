@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -26,7 +26,7 @@ import {
 
 import { ActivityFormDialog } from "@/components/activities/activity-form-dialog"
 import { PermissionGate } from "@/components/auth/permission-gate"
-import { CrmFilterChip, CrmFilterGroup } from "@/components/crm/crm-controls"
+import { crmFilterFieldClass } from "@/components/crm/crm-controls"
 import {
   CrmFormDrawer,
   CrmFormDrawerBody,
@@ -39,8 +39,15 @@ import {
 } from "@/components/crm/crm-form-drawer"
 import { ErrorState, LoadingState } from "@/components/design-system"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { CRM_PAGE_SHELL, CRM_PAGE_SHELL_SCROLL } from "@/lib/crm/crm-layout-classes"
+import { CRM_PAGE_SHELL } from "@/lib/crm/crm-layout-classes"
 import { COMMERCIAL_AUTO_REFRESH_MS } from "@/lib/crm/commercial-auto-refresh"
+import {
+  AGENDA_BOARD_LIMIT,
+  AGENDA_COLUMNS,
+  groupAgendaByDeadline,
+  matchesDueRange,
+  type AgendaColumnId,
+} from "@/lib/crm/agenda-board"
 import { getErrorMessage } from "@/lib/data-access"
 import { queryKeys } from "@/lib/data-access/query-keys"
 import {
@@ -54,31 +61,9 @@ import {
   fetchCommercialAgenda,
   type CommercialAgendaItem,
   type CommercialAgendaType,
-  type CommercialAgendaWindow,
 } from "@/lib/data-access/modules/commercial-agenda/api"
 import { activityKindColors, activityKindFromActivityType, activityKindFromAgendaType, type ActivityVisualKind } from "@/lib/crm/activity-kind-colors"
 import { cn } from "@/lib/utils"
-
-const WINDOWS: { id: CommercialAgendaWindow; label: string }[] = [
-  { id: "today", label: "Hoje" },
-  { id: "overdue", label: "Atrasados" },
-  { id: "next7", label: "Próximos 7 dias" },
-  { id: "next30", label: "Próximos 30 dias" },
-  { id: "future", label: "Futuras" },
-]
-
-function initialAgendaWindow(raw: string | null): CommercialAgendaWindow {
-  if (
-    raw === "today" ||
-    raw === "overdue" ||
-    raw === "next7" ||
-    raw === "next30" ||
-    raw === "future"
-  ) {
-    return raw
-  }
-  return "today"
-}
 
 const TYPES: {
   id: CommercialAgendaType | ""
@@ -154,14 +139,6 @@ function partyName(item: CommercialAgendaItem) {
   return item.customerName ?? item.leadName ?? "—"
 }
 
-function Clip({ value }: { value: string }) {
-  return (
-    <span className="block max-w-[16rem] truncate" title={value}>
-      {value}
-    </span>
-  )
-}
-
 function statusLabel(status: string) {
   const key = status.toLowerCase()
   if (key === "pending") return "Pendente"
@@ -169,12 +146,6 @@ function statusLabel(status: string) {
   if (key === "canceled" || key === "cancelled") return "Cancelada"
   if (key === "overdue") return "Atrasada"
   return status
-}
-
-function priorityLabel(priority: CommercialAgendaItem["priority"] | undefined) {
-  if (priority === "high") return "Alta"
-  if (priority === "medium") return "Média"
-  return "Baixa"
 }
 
 function toDatetimeLocal(iso: string) {
@@ -209,10 +180,14 @@ function parseAgendaItemId(
 export function CommercialAgendaWorkspace() {
   const queryClient = useQueryClient()
   const searchParams = useSearchParams()
-  const [window, setWindow] = useState<CommercialAgendaWindow>(() =>
-    initialAgendaWindow(searchParams.get("window")),
-  )
+  const boardRef = useRef<HTMLDivElement>(null)
   const [type, setType] = useState<CommercialAgendaType | "">("")
+  const [ownerId, setOwnerId] = useState("")
+  const [product, setProduct] = useState("")
+  const [status, setStatus] = useState("")
+  const [partyQuery, setPartyQuery] = useState("")
+  const [dueFrom, setDueFrom] = useState("")
+  const [dueTo, setDueTo] = useState("")
   const [rescheduleId, setRescheduleId] = useState<string | null>(null)
   const [rescheduleAt, setRescheduleAt] = useState("")
   const [resultId, setResultId] = useState<string | null>(null)
@@ -221,12 +196,68 @@ export function CommercialAgendaWorkspace() {
   const [createMode, setCreateMode] = useState<ActivityType | null>(null)
   const createActivity = useCreateActivity({})
   const query = useQuery({
-    queryKey: queryKeys.commercialAgenda.list({ window, type }),
-    queryFn: () => fetchCommercialAgenda({ window, type }),
+    queryKey: queryKeys.commercialAgenda.list({ limit: AGENDA_BOARD_LIMIT }),
+    queryFn: () => fetchCommercialAgenda({ limit: AGENDA_BOARD_LIMIT }),
     refetchInterval: COMMERCIAL_AUTO_REFRESH_MS,
   })
-  const items = query.data?.data ?? []
+  const items = useMemo(() => query.data?.data ?? [], [query.data?.data])
   const metrics = query.data?.metrics
+
+  const owners = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of items) {
+      if (!item.ownerUserId) continue
+      map.set(item.ownerUserId, item.ownerName || "Sem nome")
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+  }, [items])
+
+  const products = useMemo(() => {
+    const values = new Set<string>()
+    for (const item of items) {
+      if (item.product) values.add(item.product)
+    }
+    return [...values].sort((a, b) => a.localeCompare(b, "pt-BR"))
+  }, [items])
+
+  const statuses = useMemo(() => {
+    const values = new Set(items.map((item) => item.status).filter(Boolean))
+    return [...values].sort((a, b) => statusLabel(a).localeCompare(statusLabel(b), "pt-BR"))
+  }, [items])
+
+  const filtered = useMemo(() => {
+    const term = partyQuery.trim().toLowerCase()
+    return items.filter((item) => {
+      if (type && item.type !== type) return false
+      if (ownerId && item.ownerUserId !== ownerId) return false
+      if (product && item.product !== product) return false
+      if (status && item.status !== status) return false
+      if (term && !partyName(item).toLowerCase().includes(term)) return false
+      const at = new Date(item.at)
+      if (Number.isNaN(at.getTime())) return false
+      return matchesDueRange(at, dueFrom, dueTo)
+    })
+  }, [dueFrom, dueTo, items, ownerId, partyQuery, product, status, type])
+
+  const columns = useMemo(() => groupAgendaByDeadline(filtered, new Date()), [filtered])
+
+  useEffect(() => {
+    const requested = searchParams.get("window")
+    const column: AgendaColumnId | null =
+      requested === "overdue"
+        ? "overdue"
+        : requested === "today"
+          ? "today"
+          : requested === "next7"
+            ? "upcoming"
+            : requested === "next30" || requested === "future"
+              ? "future"
+              : null
+    if (!column) return
+    boardRef.current
+      ?.querySelector(`[data-agenda-column="${column}"]`)
+      ?.scrollIntoView({ inline: "start", block: "nearest" })
+  }, [searchParams, query.data])
 
   async function complete(item: CommercialAgendaItem, outcome?: string) {
     const parsed = parseAgendaItemId(item.id)
@@ -267,7 +298,15 @@ export function CommercialAgendaWorkspace() {
     })
   }
 
-  const periodLabel = WINDOWS.find((item) => item.id === window)?.label ?? "Hoje"
+  const createLabel = QUICK_ACTIONS.find((action) => action.type === createMode)?.label
+  const rescheduleItem =
+    filtered.find((item) => item.id === rescheduleId) ??
+    items.find((item) => item.id === rescheduleId) ??
+    null
+  const resultItem =
+    filtered.find((item) => item.id === resultId) ??
+    items.find((item) => item.id === resultId) ??
+    null
 
   function openCreate(mode: ActivityType) {
     setCreateMode(mode)
@@ -283,18 +322,14 @@ export function CommercialAgendaWorkspace() {
     })
   }
 
-  const createLabel = QUICK_ACTIONS.find((action) => action.type === createMode)?.label
-  const rescheduleItem = items.find((item) => item.id === rescheduleId) ?? null
-  const resultItem = items.find((item) => item.id === resultId) ?? null
-
   return (
-    <div className={cn(CRM_PAGE_SHELL, CRM_PAGE_SHELL_SCROLL, "avila-agenda-surface")}>
+    <div className={cn(CRM_PAGE_SHELL, "avila-agenda-surface overflow-x-hidden! overflow-y-auto!")}>
       <header className="agenda-masthead shrink-0">
         <div>
           <p className="agenda-masthead__eyebrow">CRM</p>
           <h1>Agenda Comercial</h1>
           <p className="agenda-masthead__subtitle">
-            Gestão de ligações, WhatsApp, follow-ups, visitas, reuniões e renovações.
+            Compromissos organizados pelo vencimento: atrasadas, hoje, próximos 7 dias e futuras.
           </p>
         </div>
       </header>
@@ -320,7 +355,7 @@ export function CommercialAgendaWorkspace() {
       </PermissionGate>
 
       <section
-        className="grid min-w-0 grid-cols-2 gap-3 min-[768px]:grid-cols-3 min-[1280px]:grid-cols-6"
+        className="grid min-w-0 grid-cols-2 gap-3 max-md:order-last min-[768px]:grid-cols-3 min-[1280px]:grid-cols-6"
         aria-label="Indicadores operacionais"
       >
         <Kpi label="Atividades hoje" value={metrics?.today} loading={query.isLoading} />
@@ -354,52 +389,132 @@ export function CommercialAgendaWorkspace() {
       </section>
 
       {actionMessage ? (
-        <p className="agenda-status" role="status">
+        <p className="agenda-status shrink-0" role="status">
           {actionMessage}
         </p>
       ) : null}
 
-      <section className="agenda-bars" aria-label="Filtros da agenda">
-        <CrmFilterGroup label="Período">
-          {WINDOWS.map((item) => (
-            <CrmFilterChip
-              key={item.id}
-              pressed={window === item.id}
-              onClick={() => setWindow(item.id)}
-            >
-              {item.label}
-            </CrmFilterChip>
-          ))}
-        </CrmFilterGroup>
-        <CrmFilterGroup
-          label="Tipo de atividade"
-          className="border-t border-[#D6CFC4] pt-3"
-        >
-          {TYPES.map((item) => {
-            const Icon = item.icon
-            const selected = type === item.id
-            const kind = activityKindFromAgendaType(item.id)
-            return (
-              <CrmFilterChip
-                key={item.id || "all"}
-                pressed={selected}
-                title={item.label}
-                onClick={() => setType(item.id)}
-              >
-                <Icon
-                  className="size-3.5 shrink-0"
-                  strokeWidth={1.75}
-                  aria-hidden
-                  style={selected ? undefined : { color: activityKindColors[kind].icon }}
-                />
+      <section
+        className="grid shrink-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label="Filtros da agenda"
+      >
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Cliente ou Lead</span>
+          <input
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={partyQuery}
+            placeholder="Nome do cliente ou lead"
+            onChange={(event) => setPartyQuery(event.target.value)}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Responsável</span>
+          <select
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={ownerId}
+            onChange={(event) => setOwnerId(event.target.value)}
+          >
+            <option value="">Todos</option>
+            {owners.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Produto</span>
+          <select
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={product}
+            onChange={(event) => setProduct(event.target.value)}
+          >
+            <option value="">Todos</option>
+            {products.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Tipo de atividade</span>
+          <select
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={type}
+            onChange={(event) => setType(event.target.value as CommercialAgendaType | "")}
+          >
+            {TYPES.map((item) => (
+              <option key={item.id || "all"} value={item.id}>
                 {item.label}
-              </CrmFilterChip>
-            )
-          })}
-        </CrmFilterGroup>
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Status</span>
+          <select
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">Todos</option>
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {statusLabel(value)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Vencimento de</span>
+          <input
+            type="date"
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={dueFrom}
+            onChange={(event) => setDueFrom(event.target.value)}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-xs font-medium text-[#5C6578]">Vencimento até</span>
+          <input
+            type="date"
+            className={cn(crmFilterFieldClass, "w-full min-w-0")}
+            value={dueTo}
+            onChange={(event) => setDueTo(event.target.value)}
+          />
+        </label>
+        <div className="flex min-w-0 items-end">
+          <Button
+            type="button"
+            variant="crmSecondary"
+            className="h-9 px-3! text-xs font-semibold"
+            onClick={() => {
+              setPartyQuery("")
+              setOwnerId("")
+              setProduct("")
+              setType("")
+              setStatus("")
+              setDueFrom("")
+              setDueTo("")
+            }}
+          >
+            Limpar filtros
+          </Button>
+        </div>
       </section>
 
-      <section className="agenda-work" aria-label="Lista de atividades">
+      {items.length >= AGENDA_BOARD_LIMIT ? (
+        <p className="shrink-0 text-xs text-[#5C6578]">
+          A agenda carregou os {AGENDA_BOARD_LIMIT} vencimentos mais antigos. O restante não entra neste quadro.
+        </p>
+      ) : null}
+
+      <section
+        ref={boardRef}
+        className="flex h-[32rem] w-full min-w-0 shrink-0 flex-col md:h-[min(40rem,calc(100dvh-18rem))] md:min-h-[24rem]"
+        aria-label="Quadro da agenda por prazo"
+      >
         {query.isLoading ? (
           <div className="agenda-state">
             <LoadingState label="Carregando agenda…" />
@@ -414,96 +529,32 @@ export function CommercialAgendaWorkspace() {
             />
           </div>
         ) : null}
-        {!query.isLoading && !query.isError && items.length === 0 ? (
-          <div className="agenda-state">
-            <p className="text-base font-semibold text-[var(--avila-navy-900)]">
-              Nenhuma atividade em {periodLabel.toLowerCase()}.
-            </p>
-            <p className="agenda-muted mt-2 max-w-xl text-sm leading-relaxed">
-              Crie uma atividade ou escolha outro período. Os indicadores acima
-              consideram a carteira inteira; esta lista mostra apenas o período
-              e o tipo selecionados.
-            </p>
-            {type || ((metrics?.overdue ?? 0) > 0 && window !== "overdue") ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {type ? (
-                  <Button type="button" variant="crmSecondary" onClick={() => setType("")}>
-                    Ver todos os tipos
-                  </Button>
-                ) : null}
-                {(metrics?.overdue ?? 0) > 0 && window !== "overdue" ? (
-                  <Button type="button" variant="crmSecondary" onClick={() => setWindow("overdue")}>
-                    Ver atrasados
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        {!query.isLoading && !query.isError && items.length > 0 ? (
-          <div className="agenda-table-scroll">
-            <table className="agenda-table">
-              <thead>
-                <tr>
-                  <th>Data e horário</th>
-                  <th>Cliente/Lead</th>
-                  <th>Tipo</th>
-                  <th>Motivo</th>
-                  <th>Responsável</th>
-                  <th>Prioridade</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const party = partyName(item)
-                  const origin = item.origin || "—"
-                  const owner = item.ownerName ?? "—"
-                  return (
-                    <tr key={item.id}>
-                      <td className="tabular-nums whitespace-nowrap">{formatDateTime(item.at)}</td>
-                      <td>
-                        <Clip value={party} />
-                      </td>
-                      <td>
-                        <TypeBadge type={item.type} label={item.typeLabel} />
-                      </td>
-                      <td>
-                        <Clip value={origin} />
-                      </td>
-                      <td>
-                        <Clip value={owner} />
-                      </td>
-                      <td>
-                        <PriorityBadge priority={item.priority} />
-                      </td>
-                      <td>
-                        <StatusBadge status={item.status} />
-                      </td>
-                      <td>
-                        <AgendaActions
-                          item={item}
-                          onComplete={complete}
-                          onStartReschedule={(current) => {
-                            setResultId(null)
-                            setResultText("")
-                            setRescheduleId(current.id)
-                            setRescheduleAt(toDatetimeLocal(current.at))
-                          }}
-                          onStartResult={(current) => {
-                            setRescheduleId(null)
-                            setRescheduleAt("")
-                            setResultId(current.id)
-                            setResultText("")
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+        {!query.isLoading && !query.isError ? (
+          <div className="w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto md:overflow-x-auto md:overflow-y-hidden md:overscroll-x-contain">
+            <div className="flex w-full flex-col gap-3 md:inline-flex md:h-full md:w-max md:min-h-full md:flex-row md:flex-nowrap">
+              {AGENDA_COLUMNS.map((column) => (
+                <AgendaColumn
+                  key={column.id}
+                  id={column.id}
+                  label={column.label}
+                  hint={column.hint}
+                  items={columns[column.id]}
+                  onComplete={complete}
+                  onStartReschedule={(current) => {
+                    setResultId(null)
+                    setResultText("")
+                    setRescheduleId(current.id)
+                    setRescheduleAt(toDatetimeLocal(current.at))
+                  }}
+                  onStartResult={(current) => {
+                    setRescheduleId(null)
+                    setRescheduleAt("")
+                    setResultId(current.id)
+                    setResultText("")
+                  }}
+                />
+              ))}
+            </div>
           </div>
         ) : null}
       </section>
@@ -688,17 +739,90 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
-function PriorityBadge({
-  priority,
+function AgendaColumn({
+  id,
+  label,
+  hint,
+  items,
+  onComplete,
+  onStartReschedule,
+  onStartResult,
 }: {
-  priority: CommercialAgendaItem["priority"] | undefined
+  id: AgendaColumnId
+  label: string
+  hint: string
+  items: CommercialAgendaItem[]
+  onComplete: (item: CommercialAgendaItem, outcome?: string) => void
+  onStartReschedule: (item: CommercialAgendaItem) => void
+  onStartResult: (item: CommercialAgendaItem) => void
 }) {
-  const tone =
-    priority === "high" ? "danger" : priority === "medium" ? "warn" : "success"
+  const overdue = id === "overdue"
   return (
-    <span className={cn("agenda-badge", `agenda-badge--${tone}`)}>
-      {priorityLabel(priority)}
-    </span>
+    <section
+      data-agenda-column={id}
+      className={cn(
+        "flex min-h-48 w-full min-w-0 flex-col rounded-xl border bg-white md:h-full md:w-[20rem] md:shrink-0",
+        overdue ? "border-[#c0392b]/40" : "border-[#D6CFC4]",
+      )}
+      aria-label={label}
+    >
+      <header className="flex items-start justify-between gap-2 border-b border-[#E8E1D6] px-3! py-3!">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-[#10294B]">{label}</h2>
+          <p className="text-xs text-[#5C6578]">{hint}</p>
+        </div>
+        <span className="rounded-full bg-[#F6F1E8] px-2! py-0.5! text-xs font-semibold text-[#10294B] tabular-nums">
+          {items.length}
+        </span>
+      </header>
+      <div className="flex flex-col gap-2 p-2! md:min-h-0 md:flex-1 md:overflow-y-auto">
+        {items.length === 0 ? (
+          <p className="px-2! py-6! text-center text-sm text-[#5C6578]">
+            Nenhum compromisso neste prazo.
+          </p>
+        ) : (
+          items.map((item) => (
+            <article
+              key={item.id}
+              className={cn(
+                "flex min-w-0 flex-col gap-2 rounded-lg border bg-[#FFFCFA] px-3! py-3!",
+                overdue ? "border-[#c0392b]/50" : "border-[#E8E1D6]",
+              )}
+            >
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <TypeBadge type={item.type} label={item.typeLabel} />
+                <StatusBadge status={item.status} />
+              </div>
+              <p className="truncate text-sm font-semibold text-[#10294B]" title={partyName(item)}>
+                {partyName(item)}
+              </p>
+              {item.product ? (
+                <p className="truncate text-xs text-[#5C6578]" title={item.product}>
+                  Produto: {item.product}
+                </p>
+              ) : null}
+              <p className="truncate text-xs text-[#5C6578]">
+                Responsável: {item.ownerName ?? "—"}
+              </p>
+              <p
+                className={cn(
+                  "text-xs font-medium tabular-nums",
+                  overdue ? "text-[#c0392b]" : "text-[#10294B]",
+                )}
+              >
+                {formatDateTime(item.at)}
+              </p>
+              <AgendaActions
+                item={item}
+                onComplete={onComplete}
+                onStartReschedule={onStartReschedule}
+                onStartResult={onStartResult}
+              />
+            </article>
+          ))
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -717,7 +841,7 @@ function AgendaActions({
   onStartResult: (item: CommercialAgendaItem) => void
 }) {
   return (
-    <div className="agenda-actions">
+    <div className="agenda-actions min-w-0!">
       <PermissionGate permission="crm:manage">
         {item.source === "activity" || item.source === "follow_up" ? (
           <>
@@ -766,12 +890,22 @@ function AgendaActions({
       ) : null}
       {item.customerId ? (
         <Link
-          href={`/clientes?customerId=${item.customerId}`}
+          href={`/crm/clientes?customer=${item.customerId}&sheet=v2`}
           title="Abrir Cliente"
           className={cn(buttonVariants({ variant: "crmSecondary" }), agendaActionClass)}
         >
           <UserRoundCheck className="size-3.5 shrink-0" aria-hidden />
           Abrir Cliente
+        </Link>
+      ) : null}
+      {item.dealId ? (
+        <Link
+          href={`/crm/negocios?deal=${item.dealId}`}
+          title="Abrir negócio"
+          className={cn(buttonVariants({ variant: "crmSecondary" }), agendaActionClass)}
+        >
+          <SquarePen className="size-3.5 shrink-0" aria-hidden />
+          Abrir negócio
         </Link>
       ) : null}
     </div>

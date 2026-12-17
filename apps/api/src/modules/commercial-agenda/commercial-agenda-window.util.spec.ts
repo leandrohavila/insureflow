@@ -12,6 +12,19 @@ describe('inAgendaWindow', () => {
     );
   });
 
+  it('separa a virada do dia no fuso local', () => {
+    const midnight = new Date(2026, 8, 1, 0, 30, 0);
+    expect(
+      inAgendaWindow(new Date(2026, 8, 1, 0, 10, 0), 'today', midnight),
+    ).toBe(true);
+    expect(
+      inAgendaWindow(new Date(2026, 7, 31, 23, 50, 0), 'overdue', midnight),
+    ).toBe(true);
+    expect(
+      inAgendaWindow(new Date(2026, 7, 31, 23, 50, 0), 'today', midnight),
+    ).toBe(false);
+  });
+
   it('classifica atrasados', () => {
     expect(
       inAgendaWindow(new Date('2026-08-31T10:00:00'), 'overdue', now),

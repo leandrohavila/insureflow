@@ -25,58 +25,76 @@ type StatusPillProps = HTMLAttributes<HTMLSpanElement> & {
   children?: ReactNode
 }
 
+/**
+ * E12.2 — tons legíveis no canvas ivory via `--crm-pill-*`.
+ * Soft/outline usam fundo pastel + texto escuro (não sky-300/emerald-300).
+ */
 const TONE_STYLES: Record<
   StatusPillTone,
   { soft: string; outline: string; solid: string; ghost: string; dot: string }
 > = {
   neutral: {
-    soft: "bg-white/[0.05] text-foreground/75 ring-white/10",
-    outline: "border-white/10 text-foreground/70",
-    solid: "bg-foreground/85 text-background ring-foreground/10",
-    ghost: "text-foreground/65",
-    dot: "bg-foreground/45",
+    soft: "bg-[var(--crm-pill-neutral-bg)] text-[var(--crm-pill-neutral-fg)] ring-[color-mix(in_srgb,var(--crm-pill-neutral-fg)_16%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-neutral-fg)_28%,transparent)] text-[var(--crm-pill-neutral-fg)]",
+    solid:
+      "bg-[var(--commercial-ink)] text-[var(--avila-paper)] ring-[color-mix(in_srgb,var(--commercial-ink)_20%,transparent)]",
+    ghost: "text-[var(--crm-pill-neutral-fg)]",
+    dot: "bg-[var(--crm-pill-neutral-fg)]",
   },
   brand: {
-    soft: "bg-primary/14 text-primary ring-primary/25",
-    outline: "border-primary/30 text-primary",
-    solid: "bg-primary text-primary-foreground ring-primary/40",
-    ghost: "text-primary",
-    dot: "bg-primary",
+    soft: "bg-[var(--crm-pill-brand-bg)] text-[var(--crm-pill-brand-fg)] ring-[color-mix(in_srgb,var(--crm-pill-brand-fg)_20%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-brand-fg)_30%,transparent)] text-[var(--crm-pill-brand-fg)]",
+    solid:
+      "bg-[var(--avila-action-primary)] text-[var(--avila-action-primary-foreground)] ring-[color-mix(in_srgb,var(--avila-action-primary)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-brand-fg)]",
+    dot: "bg-[var(--crm-pill-brand-fg)]",
   },
   info: {
-    soft: "bg-sky-500/12 text-sky-300 ring-sky-500/25",
-    outline: "border-sky-400/30 text-sky-300",
-    solid: "bg-sky-500 text-white ring-sky-500/35",
-    ghost: "text-sky-300",
-    dot: "bg-sky-400",
+    soft: "bg-[var(--crm-pill-info-bg)] text-[var(--crm-pill-info-fg)] ring-[color-mix(in_srgb,var(--crm-pill-info-fg)_18%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-info-fg)_30%,transparent)] text-[var(--crm-pill-info-fg)]",
+    solid:
+      "bg-[var(--avila-action-info)] text-[var(--avila-action-info-foreground)] ring-[color-mix(in_srgb,var(--avila-action-info)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-info-fg)]",
+    dot: "bg-[var(--crm-pill-info-fg)]",
   },
   success: {
-    soft: "bg-emerald-500/12 text-emerald-300 ring-emerald-500/25",
-    outline: "border-emerald-400/30 text-emerald-300",
-    solid: "bg-emerald-500 text-white ring-emerald-500/35",
-    ghost: "text-emerald-300",
-    dot: "bg-emerald-400",
+    soft: "bg-[var(--crm-pill-success-bg)] text-[var(--crm-pill-success-fg)] ring-[color-mix(in_srgb,var(--crm-pill-success-fg)_18%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-success-fg)_30%,transparent)] text-[var(--crm-pill-success-fg)]",
+    solid:
+      "bg-[var(--avila-action-success)] text-[var(--avila-action-success-foreground)] ring-[color-mix(in_srgb,var(--avila-action-success)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-success-fg)]",
+    dot: "bg-[var(--crm-pill-success-fg)]",
   },
   warn: {
-    soft: "bg-amber-500/12 text-amber-200 ring-amber-500/25",
-    outline: "border-amber-400/30 text-amber-200",
-    solid: "bg-amber-500 text-amber-950 ring-amber-500/35",
-    ghost: "text-amber-200",
-    dot: "bg-amber-400",
+    soft: "bg-[var(--crm-pill-warn-bg)] text-[var(--crm-pill-warn-fg)] ring-[color-mix(in_srgb,var(--crm-pill-warn-fg)_18%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-warn-fg)_30%,transparent)] text-[var(--crm-pill-warn-fg)]",
+    solid:
+      "bg-[var(--avila-action-warning)] text-[var(--avila-action-warning-foreground)] ring-[color-mix(in_srgb,var(--avila-action-warning)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-warn-fg)]",
+    dot: "bg-[var(--crm-pill-warn-fg)]",
   },
   danger: {
-    soft: "bg-rose-500/12 text-rose-300 ring-rose-500/25",
-    outline: "border-rose-400/30 text-rose-300",
-    solid: "bg-rose-500 text-white ring-rose-500/35",
-    ghost: "text-rose-300",
-    dot: "bg-rose-400",
+    soft: "bg-[var(--crm-pill-danger-bg)] text-[var(--crm-pill-danger-fg)] ring-[color-mix(in_srgb,var(--crm-pill-danger-fg)_18%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-danger-fg)_30%,transparent)] text-[var(--crm-pill-danger-fg)]",
+    solid:
+      "bg-[var(--avila-action-danger)] text-[var(--avila-action-danger-foreground)] ring-[color-mix(in_srgb,var(--avila-action-danger)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-danger-fg)]",
+    dot: "bg-[var(--crm-pill-danger-fg)]",
   },
   violet: {
-    soft: "bg-violet-500/12 text-violet-200 ring-violet-500/25",
-    outline: "border-violet-400/30 text-violet-200",
-    solid: "bg-violet-500 text-white ring-violet-500/35",
-    ghost: "text-violet-200",
-    dot: "bg-violet-400",
+    soft: "bg-[var(--crm-pill-violet-bg)] text-[var(--crm-pill-violet-fg)] ring-[color-mix(in_srgb,var(--crm-pill-violet-fg)_18%,transparent)]",
+    outline:
+      "border-[color-mix(in_srgb,var(--crm-pill-violet-fg)_30%,transparent)] text-[var(--crm-pill-violet-fg)]",
+    solid:
+      "bg-[var(--crm-pill-violet-fg)] text-[var(--avila-paper)] ring-[color-mix(in_srgb,var(--crm-pill-violet-fg)_35%,transparent)]",
+    ghost: "text-[var(--crm-pill-violet-fg)]",
+    dot: "bg-[var(--crm-pill-violet-fg)]",
   },
 }
 
@@ -136,15 +154,19 @@ export function StatusPill({
       {dot ? (
         <span
           aria-hidden
-          className={cn(
-            "rounded-full",
-            sizeStyles.dot,
-            toneStyles.dot,
-          )}
+          className={cn("rounded-full", sizeStyles.dot, toneStyles.dot)}
         />
       ) : null}
       {Icon ? <Icon className={sizeStyles.icon} strokeWidth={1.75} /> : null}
       {children}
     </span>
   )
+}
+
+/** Classes de tom soft — útil para testes e consumidores sem JSX. */
+export function statusPillToneClass(
+  tone: StatusPillTone,
+  variant: StatusPillVariant = "soft",
+) {
+  return TONE_STYLES[tone][variant]
 }

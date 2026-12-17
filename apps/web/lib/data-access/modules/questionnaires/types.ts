@@ -89,6 +89,34 @@ export type QuestionnaireTemplate = {
   updatedAt: string;
 };
 
+/** Snapshot imutável criado por POST /templates/:id/versions */
+export type QuestionnaireTemplateVersion = {
+  id: string;
+  templateId: string;
+  versionNumber: number;
+  definition?: JsonObject | null;
+  publishedAt: string;
+  publishedById?: string | null;
+  publishedBy?: {
+    id: string;
+    name: string;
+    email?: string | null;
+  } | null;
+  createdAt: string;
+};
+
+export type RestoreQuestionnaireTemplateVersionResult = {
+  template: QuestionnaireTemplate;
+  restoredFrom: {
+    id: string;
+    versionNumber: number;
+  };
+  publishedVersion: {
+    id: string;
+    versionNumber: number;
+  };
+};
+
 export type QuestionnaireTemplateListFilters = {
   search?: string;
   status?: QuestionnaireTemplateStatus | "all";
@@ -145,6 +173,7 @@ export type QuestionnaireSubmissionTemplateSummary = {
 export type QuestionnaireSubmissionLeadSummary = {
   id: string;
   name: string;
+  phone?: string | null;
   assignedTo?: string | null;
 };
 

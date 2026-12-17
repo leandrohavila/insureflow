@@ -15,8 +15,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('returns the public API entry points', () => {
+      expect(appController.getHello()).toEqual({
+        name: 'InsureFlow API',
+        docs: '/docs',
+        health: '/api/v1/health',
+      });
     });
   });
 });

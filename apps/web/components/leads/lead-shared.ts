@@ -10,10 +10,7 @@ import type { LeadStatus } from "@/lib/data-access/modules/leads"
 
 /**
  * Rótulos PT-BR canônicos dos status de lead.
- *
- * Centralizado aqui para o LeadSheetV2; o `LeadsPage` legado mantém o seu
- * próprio map duplicado por enquanto (não migramos consumidores existentes
- * neste escopo). Migração futura é trivial: trocar o import.
+ * Fonte única para listagem (E12.3), sheet legado e LeadSheetV2.
  */
 export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
   new: "Novo",

@@ -24,6 +24,8 @@ import {
   fetchQuestionnaireSubmission,
   fetchQuestionnaireSubmissions,
   fetchQuestionnaireTemplate,
+  fetchQuestionnaireTemplateVersions,
+  restoreQuestionnaireTemplateVersion,
   revokeQuestionnaireShare,
   fetchQuestionnaireTemplateSuggestions,
   fetchQuestionnaireTemplates,
@@ -94,6 +96,46 @@ export function useQuestionnaireTemplate(id: string | null) {
       : queryKeys.questionnaires.templates.details(),
     queryFn: () => fetchQuestionnaireTemplate(id as string),
     enabled: Boolean(id),
+  });
+}
+
+export function useQuestionnaireTemplateVersions(templateId: string | null) {
+  return useQuery({
+    queryKey: templateId
+      ? queryKeys.questionnaires.templates.versions(templateId)
+      : queryKeys.questionnaires.templates.details(),
+    queryFn: () => fetchQuestionnaireTemplateVersions(templateId as string),
+    enabled: Boolean(templateId),
+  });
+}
+
+export function useRestoreQuestionnaireTemplateVersion() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      templateId,
+      versionId,
+    }: {
+      templateId: string;
+      versionId: string;
+    }) => restoreQuestionnaireTemplateVersion(templateId, versionId),
+    onSuccess: (result) => {
+      const template = result.template;
+      queryClient.setQueryData(
+        queryKeys.questionnaires.templates.detail(template.id),
+        template,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.questionnaires.templates.all,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.questionnaires.templates.versions(template.id),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.questionnaires.templates.fields(template.id),
+      });
+    },
   });
 }
 

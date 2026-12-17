@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { motion, useReducedMotion } from "framer-motion"
 import { ArrowLeft, ClipboardList, Filter } from "lucide-react"
 
+import { crmFilterCardClass } from "@/components/crm/crm-controls"
 import { CrmPageHeader } from "@/components/crm/crm-page-header"
+import { commercialTableWrapClass } from "@/components/crm/commercial-light-shell"
+import { StatusPill } from "@/components/crm/primitives"
+import { formSelectClassName } from "@/components/design-system/forms"
 import { QuestionnaireNavTabs } from "@/components/questionnaires/questionnaire-nav-tabs"
 import { QuestionnaireSubmissionDetailSheet } from "@/components/questionnaires/questionnaire-submission-detail-sheet"
 import {
@@ -13,16 +17,19 @@ import {
   submissionResponsible,
 } from "@/components/questionnaires/questionnaire-answer-utils"
 import {
+  questionnaireOriginLabels,
   questionnaireStatusLabels,
-  questionnaireStatusStyles,
+  questionnaireStatusTone,
 } from "@/components/questionnaires/questionnaire-submission-constants"
 import { DataTable, type DataTableColumn } from "@/components/shared"
-import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import {
+  QUESTIONNAIRE_ORIGINS,
   QUESTIONNAIRE_SUBMISSION_STATUSES,
   useQuestionnaireSubmissions,
   useQuestionnaireTemplates,
+  type QuestionnaireOrigin,
   type QuestionnaireSubmission,
   type QuestionnaireSubmissionListFilters,
   type QuestionnaireSubmissionStatus,
@@ -33,8 +40,8 @@ import {
   parseQuestionnaireCrmContext,
   resolveCrmBackLabel,
 } from "@/lib/questionnaires/questionnaire-crm-navigation"
+import { questionnaireBranchLabel } from "@/lib/questionnaires/lead-questionnaire-summary"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 
 const PAGE_SIZE = 10
 
@@ -57,6 +64,7 @@ export function QuestionnaireSubmissionsPage() {
   const [status, setStatus] = useState<QuestionnaireSubmissionStatus | "all">(
     "all",
   )
+  const [origin, setOrigin] = useState<QuestionnaireOrigin | "all">("all")
   const [templateId, setTemplateId] = useState(initialTemplateId)
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
@@ -72,6 +80,7 @@ export function QuestionnaireSubmissionsPage() {
   const filters = useMemo<QuestionnaireSubmissionListFilters>(
     () => ({
       status,
+      origin,
       templateId: templateId || undefined,
       dealId: initialDealId || undefined,
       leadId: initialLeadId || undefined,
@@ -85,6 +94,7 @@ export function QuestionnaireSubmissionsPage() {
       dateTo,
       initialDealId,
       initialLeadId,
+      origin,
       page,
       status,
       templateId,
@@ -97,7 +107,7 @@ export function QuestionnaireSubmissionsPage() {
 
   useEffect(() => {
     setPage(1)
-  }, [dateFrom, dateTo, status, templateId])
+  }, [dateFrom, dateTo, origin, status, templateId])
 
   useEffect(() => {
     if (initialTemplateId) setTemplateId(initialTemplateId)
@@ -109,26 +119,45 @@ export function QuestionnaireSubmissionsPage() {
         key: "lead",
         header: "Lead",
         render: (row) => (
-          <div>
-            <p className="font-medium tracking-[-0.02em]">
+          <div className="min-w-0">
+            <p className="truncate font-medium tracking-tight text-[var(--commercial-ink)]">
               {row.lead?.name ?? "Sem lead"}
             </p>
-            {row.leadId ? (
-              <p className="text-[10px] text-muted-foreground">{row.leadId}</p>
-            ) : null}
+            <p className="text-[11px] text-[var(--commercial-muted)]">
+              {questionnaireFillMode(row)}
+            </p>
           </div>
         ),
       },
       {
         key: "template",
-        header: "Template",
+        header: "Questionário",
+        hideOnMobile: true,
+        render: (row) => {
+          const version =
+            row.templateVersion?.versionNumber ?? row.template?.version
+          const product = questionnaireBranchLabel(row.branch)
+          return (
+            <div className="min-w-0">
+              <p className="truncate text-sm text-[var(--commercial-ink)]">
+                {row.template?.name ?? "—"}
+              </p>
+              <p className="text-[11px] text-[var(--commercial-muted)]">
+                {[product, version != null ? `v${version}` : null]
+                  .filter(Boolean)
+                  .join(" · ") || "Versão histórica preservada"}
+              </p>
+            </div>
+          )
+        },
+      },
+      {
+        key: "origin",
+        header: "Origem",
         hideOnMobile: true,
         render: (row) => (
-          <span className="text-sm text-foreground">
-            {row.template?.name ?? "—"}
-            {row.template?.version ? (
-              <span className="text-muted-foreground"> v{row.template.version}</span>
-            ) : null}
+          <span className="text-xs text-[var(--commercial-muted)]">
+            {questionnaireOriginLabels[row.origin] ?? row.origin}
           </span>
         ),
       },
@@ -136,24 +165,18 @@ export function QuestionnaireSubmissionsPage() {
         key: "status",
         header: "Status",
         render: (row) => (
-          <Badge
-            variant="outline"
-            className={cn(
-              "rounded-full text-[10px] font-semibold",
-              questionnaireStatusStyles[row.status],
-            )}
-          >
+          <StatusPill tone={questionnaireStatusTone[row.status]} size="sm">
             {questionnaireStatusLabels[row.status]}
-          </Badge>
+          </StatusPill>
         ),
       },
       {
         key: "date",
-        header: "Data",
+        header: "Envio",
         hideOnMobile: true,
         render: (row) => (
-          <span className="text-xs text-muted-foreground">
-            {formatSubmissionDate(row.submittedAt ?? row.updatedAt)}
+          <span className="text-xs text-[var(--commercial-muted)]">
+            {formatSubmissionDate(row.submittedAt ?? row.completedAt ?? row.updatedAt)}
           </span>
         ),
       },
@@ -162,7 +185,7 @@ export function QuestionnaireSubmissionsPage() {
         header: "Responsável",
         hideOnMobile: true,
         render: (row) => (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-[var(--commercial-muted)]">
             {submissionResponsible(row.lead?.assignedTo)}
           </span>
         ),
@@ -176,7 +199,7 @@ export function QuestionnaireSubmissionsPage() {
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.35, ease: easeOut }}
-      className="flex flex-1 flex-col gap-6 px-5 py-6 sm:px-6 md:gap-8 md:px-8 md:py-8 xl:px-10 xl:py-10"
+      className="avila-crm-canvas flex flex-1 flex-col gap-6 px-5 py-6 text-[var(--commercial-ink)] sm:px-6 md:gap-8 md:px-8 md:py-8 xl:px-10 xl:py-10"
     >
       {crmContext ? (
         <motion.div
@@ -189,16 +212,16 @@ export function QuestionnaireSubmissionsPage() {
             type="button"
             variant="ghost"
             size="sm"
-            className="-ml-2 w-fit gap-2 px-2 text-muted-foreground hover:text-foreground"
+            className="-ml-2 w-fit gap-2 px-2 text-[var(--commercial-muted)] hover:text-[var(--commercial-ink)]"
             onClick={handleBackToCrm}
           >
             <ArrowLeft className="size-4" />
             {resolveCrmBackLabel(crmContext)}
           </Button>
           {crmContext.dealName ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-[var(--commercial-muted)]">
               Visualizando questionários do negócio{" "}
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-[var(--commercial-ink)]">
                 {crmContext.dealName}
               </span>
             </p>
@@ -209,7 +232,7 @@ export function QuestionnaireSubmissionsPage() {
       <CrmPageHeader
         badge="Questionários"
         title="Respostas"
-        description="Visualize e revise as submissões dos corretores — filtre por template, status e período."
+        description="Consulte submissões por Lead, questionário, origem e versão histórica (templateVersionId)."
       >
         <QuestionnaireNavTabs />
       </CrmPageHeader>
@@ -218,19 +241,20 @@ export function QuestionnaireSubmissionsPage() {
         initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.08, duration: 0.35, ease: easeOut }}
-        className="flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4"
+        className={cn(crmFilterCardClass, "flex flex-col gap-3")}
       >
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs font-medium text-[var(--commercial-muted)]">
           <Filter className="size-3.5" strokeWidth={1.5} />
           Filtros
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <select
             value={status}
             onChange={(event) =>
               setStatus(event.target.value as QuestionnaireSubmissionStatus | "all")
             }
-            className="flex h-9 min-w-[140px] rounded-md border border-input bg-background/40 px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(formSelectClassName, "h-10")}
+            aria-label="Status"
           >
             <option value="all">Todos os status</option>
             {QUESTIONNAIRE_SUBMISSION_STATUSES.map((item) => (
@@ -242,12 +266,28 @@ export function QuestionnaireSubmissionsPage() {
           <select
             value={templateId}
             onChange={(event) => setTemplateId(event.target.value)}
-            className="flex h-9 min-w-[180px] rounded-md border border-input bg-background/40 px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(formSelectClassName, "h-10")}
+            aria-label="Questionário"
           >
-            <option value="">Todos os templates</option>
+            <option value="">Todos os questionários</option>
             {templates.map((template) => (
               <option key={template.id} value={template.id}>
                 {template.name} v{template.version}
+              </option>
+            ))}
+          </select>
+          <select
+            value={origin}
+            onChange={(event) =>
+              setOrigin(event.target.value as QuestionnaireOrigin | "all")
+            }
+            className={cn(formSelectClassName, "h-10")}
+            aria-label="Origem"
+          >
+            <option value="all">Todas as origens</option>
+            {QUESTIONNAIRE_ORIGINS.map((item) => (
+              <option key={item} value={item}>
+                {questionnaireOriginLabels[item]}
               </option>
             ))}
           </select>
@@ -255,19 +295,19 @@ export function QuestionnaireSubmissionsPage() {
             type="date"
             value={dateFrom}
             onChange={(event) => setDateFrom(event.target.value)}
-            className="h-9 w-40 border-white/[0.08] bg-white/[0.04]"
+            className="h-10"
             aria-label="Data inicial"
           />
           <Input
             type="date"
             value={dateTo}
             onChange={(event) => setDateTo(event.target.value)}
-            className="h-9 w-40 border-white/[0.08] bg-white/[0.04]"
+            className="h-10"
             aria-label="Data final"
           />
         </div>
         {initialDealId || initialLeadId ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-[var(--commercial-muted)]">
             Filtro ativo:{" "}
             {initialDealId
               ? crmContext?.dealName
@@ -280,30 +320,32 @@ export function QuestionnaireSubmissionsPage() {
         ) : null}
       </motion.div>
 
-      <DataTable
-        data={submissions}
-        columns={columns}
-        getRowId={(row) => row.id}
-        loading={submissionsQuery.isLoading}
-        loadingLabel="Carregando respostas…"
-        error={submissionsQuery.isError ? submissionsQuery.error : null}
-        errorTitle="Não foi possível carregar as respostas."
-        onRetry={() => submissionsQuery.refetch()}
-        emptyIcon={ClipboardList}
-        emptyTitle="Nenhum registro encontrado"
-        emptyDescription="Clique em Novo para começar."
-        onRowClick={(row) => setSelectedSubmissionId(row.id)}
-        pagination={{
-          meta: {
-            page: meta?.page ?? page,
-            totalPages: meta?.totalPages ?? 1,
-            total: meta?.total,
-          },
-          onPageChange: setPage,
-        }}
-        title="Todas as respostas"
-        subtitle={`${meta?.total ?? submissions.length} submissões registradas`}
-      />
+      <div className={commercialTableWrapClass}>
+        <DataTable
+          data={submissions}
+          columns={columns}
+          getRowId={(row) => row.id}
+          loading={submissionsQuery.isLoading}
+          loadingLabel="Carregando respostas…"
+          error={submissionsQuery.isError ? submissionsQuery.error : null}
+          errorTitle="Não foi possível carregar as respostas."
+          onRetry={() => submissionsQuery.refetch()}
+          emptyIcon={ClipboardList}
+          emptyTitle="Nenhuma resposta encontrada"
+          emptyDescription="Ajuste os filtros ou compartilhe um questionário para receber respostas."
+          onRowClick={(row) => setSelectedSubmissionId(row.id)}
+          pagination={{
+            meta: {
+              page: meta?.page ?? page,
+              totalPages: meta?.totalPages ?? 1,
+              total: meta?.total,
+            },
+            onPageChange: setPage,
+          }}
+          title="Todas as respostas"
+          subtitle={`${meta?.total ?? submissions.length} submissões registradas`}
+        />
+      </div>
 
       <QuestionnaireSubmissionDetailSheet
         submissionId={selectedSubmissionId}
@@ -314,4 +356,8 @@ export function QuestionnaireSubmissionsPage() {
       />
     </motion.div>
   )
+}
+
+function questionnaireFillMode(row: QuestionnaireSubmission) {
+  return row.mode === "EXTERNAL" ? "Preenchimento do cliente" : "Preenchimento interno"
 }

@@ -33,6 +33,7 @@ export type CommercialAgendaItem = {
   dealId: string | null
   ownerName: string | null
   ownerUserId: string | null
+  product: string | null
   priority: "high" | "medium" | "low"
 }
 
@@ -51,10 +52,12 @@ export type CommercialAgendaMetrics = {
 export async function fetchCommercialAgenda(filters: {
   window?: CommercialAgendaWindow
   type?: CommercialAgendaType | ""
+  limit?: number
 } = {}) {
   const params = new URLSearchParams()
   if (filters.window) params.set("window", filters.window)
   if (filters.type) params.set("type", filters.type)
+  if (filters.limit) params.set("limit", String(filters.limit))
   const query = params.toString()
   return apiClient.get<{
     data: CommercialAgendaItem[]

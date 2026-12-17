@@ -10,9 +10,9 @@ export const SEARCH_DEBOUNCE_MS = 400
 export const DEFAULT_SECTION = "Geral"
 
 export const statusLabels: Record<QuestionnaireTemplateStatus, string> = {
-  draft: "Inativo",
+  draft: "Rascunho",
   active: "Ativo",
-  archived: "Arquivado",
+  archived: "Inativo",
 }
 
 export const statusStyles: Record<QuestionnaireTemplateStatus, string> = {

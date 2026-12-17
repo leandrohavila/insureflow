@@ -114,7 +114,7 @@ export function Customer360Workspace({ customerId }: { customerId: string }) {
       : []
 
   return (
-    <div className="flex flex-1 flex-col gap-6 px-4 py-6 md:px-6">
+    <div className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col gap-6 overflow-x-hidden overflow-y-auto px-4! py-6! md:px-6!">
       <PageHeader
         compact
         title={customer.name}
@@ -237,14 +237,18 @@ export function Customer360Workspace({ customerId }: { customerId: string }) {
         </section>
       ) : null}
 
-      <nav className="flex gap-1 overflow-x-auto" aria-label="Abas do Customer 360">
+      <nav
+        className="w-full min-w-0 max-w-full shrink-0 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]"
+        aria-label="Abas do Customer 360"
+      >
+        <div className="flex w-max gap-1 pb-1 pe-1">
         {TABS.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
             className={cn(
-              "h-8 shrink-0 rounded-md px-3 text-sm font-medium",
+              "h-8 shrink-0 scroll-mx-3 rounded-md px-3! text-sm font-medium",
               tab === item.id
                 ? "border border-primary/40 bg-primary/12 text-primary"
                 : "text-muted-foreground hover:bg-white/[0.05]",
@@ -253,6 +257,8 @@ export function Customer360Workspace({ customerId }: { customerId: string }) {
             {item.label}
           </button>
         ))}
+        <span aria-hidden className="w-4 shrink-0" />
+        </div>
       </nav>
 
       {tab === "timeline" ? (

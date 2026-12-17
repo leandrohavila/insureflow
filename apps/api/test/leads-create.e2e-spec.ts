@@ -128,6 +128,7 @@ describe('Lead create contract (e2e)', () => {
       'tenant-1',
       expect.objectContaining(payload),
       expect.objectContaining({ userId: 'user-owner' }),
+      expect.objectContaining({ idempotencyKey: undefined }),
     );
   });
 
@@ -159,6 +160,7 @@ describe('Lead create contract (e2e)', () => {
         assignedTo: 'Ana Costa',
       }),
       expect.any(Object),
+      expect.objectContaining({ idempotencyKey: undefined }),
     );
 
     const dto = createLead.mock.calls[0]?.[1] as Record<string, unknown>;

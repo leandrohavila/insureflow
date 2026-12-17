@@ -40,6 +40,8 @@ export type AgendaItem = {
   dealId: string | null;
   ownerName: string | null;
   ownerUserId: string | null;
+  /** Produto já persistido na renovação ou no negócio. Ausente nas demais origens. */
+  product: string | null;
   priority: AgendaPriority;
 };
 
@@ -201,7 +203,7 @@ export class CommercialAgendaService {
       include: {
         lead: { select: { id: true, name: true } },
         customer: { select: { id: true, name: true } },
-        deal: { select: { id: true, title: true } },
+        deal: { select: { id: true, title: true, productType: true } },
         performedBy: { select: { id: true, name: true } },
       },
       take: 800,
@@ -224,6 +226,7 @@ export class CommercialAgendaService {
         dealId: activity.dealId,
         ownerName: activity.performedBy.name,
         ownerUserId: activity.performedById,
+        product: activity.deal?.productType ?? null,
       });
     }
 
@@ -270,6 +273,7 @@ export class CommercialAgendaService {
         dealId: null,
         ownerName: follow.assignedUser?.name ?? null,
         ownerUserId: follow.assignedUserId,
+        product: null,
       });
     }
 
@@ -306,6 +310,7 @@ export class CommercialAgendaService {
         dealId: renewal.dealId,
         ownerName: renewal.assignedUser?.name ?? null,
         ownerUserId: renewal.assignedUserId,
+        product: renewal.product || null,
       });
     }
 
@@ -335,8 +340,8 @@ export class CommercialAgendaService {
     for (const lead of reactivations) {
       if (!lead.nextReactivationAt) continue;
       const at = lead.nextReactivationAt;
-      const dayStart = startOfUtcDay(now).getTime();
-      const atDay = startOfUtcDay(at).getTime();
+      const dayStart = startOfLocalDay(now).getTime();
+      const atDay = startOfLocalDay(at).getTime();
       const reactivationStatus =
         atDay < dayStart ? 'overdue' : atDay === dayStart ? 'today' : 'pending';
       items.push({
@@ -354,6 +359,7 @@ export class CommercialAgendaService {
         dealId: null,
         ownerName: lead.ownerUser?.name ?? null,
         ownerUserId: lead.ownerUserId,
+        product: null,
       });
     }
 
@@ -370,6 +376,7 @@ export class CommercialAgendaService {
         stage: true,
         stageEnteredAt: true,
         ownerUserId: true,
+        productType: true,
         customerId: true,
         customer: { select: { id: true, name: true } },
         ownerUser: { select: { name: true } },
@@ -408,6 +415,7 @@ export class CommercialAgendaService {
         dealId: deal.id,
         ownerName: deal.ownerUser?.name ?? null,
         ownerUserId: deal.ownerUserId,
+        product: deal.productType || null,
       });
     }
 
