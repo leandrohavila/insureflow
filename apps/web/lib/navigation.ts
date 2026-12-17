@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react"
 import {
+  BarChart3,
   Kanban,
   LayoutDashboard,
   Users,
@@ -38,6 +39,8 @@ export type NavItem = {
   segment: string
   /** Path prefix for active state (defaults to href) */
   activePrefix?: string
+  /** Extra prefixes that keep the item active (detail routes, aliases). */
+  activePrefixes?: string[]
   /** If true, active only on the prefix itself (not children). */
   exact?: boolean
   permission: Permission
@@ -95,8 +98,17 @@ const clientesItem: NavItem = {
 
 const customer360Item: NavItem = {
   title: "Customer 360",
-  href: "/crm/dashboard-360",
+  href: "/crm/clientes",
   icon: Radar,
+  segment: "crm",
+  activePrefixes: ["/crm/clientes", "/crm/customer-360"],
+  permission: "clients:view",
+}
+
+const dashboard360Item: NavItem = {
+  title: "Dashboard 360",
+  href: "/crm/dashboard-360",
+  icon: BarChart3,
   segment: "crm",
   activePrefix: "/crm/dashboard-360",
   permission: "crm:view",
@@ -248,6 +260,7 @@ const crmNavItems: NavItem[] = [
   crmCampanhasReativacaoItem,
   clientesItem,
   customer360Item,
+  dashboard360Item,
 ]
 
 const segurosNavItems: NavItem[] = [
@@ -455,6 +468,24 @@ segmentToTitle.configuracoes = "Configurações"
 segmentToPermission.configuracoes = "settings:view"
 segmentToTitle.automacao = "Automação"
 segmentToPermission.automacao = "automation:view"
+
+function matchesNavPrefix(pathname: string, prefix: string, exact?: boolean) {
+  if (prefix === "/") {
+    return pathname === "/" || pathname === ""
+  }
+  if (exact) {
+    return pathname === prefix || pathname === `${prefix}/`
+  }
+  return pathname === prefix || pathname.startsWith(`${prefix}/`)
+}
+
+/** Active state of a sidebar item, including detail routes listed in `activePrefixes`. */
+export function isNavItemActive(pathname: string, item: NavItem): boolean {
+  const prefixes = item.activePrefixes?.length
+    ? item.activePrefixes
+    : [item.activePrefix ?? item.href]
+  return prefixes.some((prefix) => matchesNavPrefix(pathname, prefix, item.exact))
+}
 
 export function getNavTitle(segment: string): string | undefined {
   return segmentToTitle[segment]

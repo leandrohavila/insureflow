@@ -7,6 +7,7 @@ import {
   flattenNavGroups,
   hiddenNavItems,
   isAdminMaster,
+  isNavItemActive,
   mainNav,
   realEstateNav,
   resolveOperationalNav,
@@ -23,6 +24,7 @@ describe("menu de produção", () => {
       "/crm/reativacoes",
       "/crm/campaigns/reactivation",
       "/clientes",
+      "/crm/clientes",
       "/crm/dashboard-360",
       "/questionarios/templates",
       "/cotacoes",
@@ -96,9 +98,29 @@ describe("menu de produção", () => {
       "Campanhas de Reativação",
       "Clientes",
       "Customer 360",
+      "Dashboard 360",
     ])
     assert.ok(hrefs.includes("/crm/reativacoes"))
     assert.ok(hrefs.includes("/crm/campaigns/reactivation"))
+  })
+
+  it("Customer 360 abre a carteira e o Dashboard 360 permanece separado", () => {
+    const crm = adminNavGroups.find((group) => group.id === "crm")
+    const customer = crm?.items.find((item) => item.title === "Customer 360")
+    const dashboard = crm?.items.find((item) => item.title === "Dashboard 360")
+    assert.equal(customer?.href, "/crm/clientes")
+    assert.equal(customer?.permission, "clients:view")
+    assert.deepEqual(customer?.activePrefixes, [
+      "/crm/clientes",
+      "/crm/customer-360",
+    ])
+    assert.equal(dashboard?.href, "/crm/dashboard-360")
+    assert.equal(dashboard?.permission, "crm:view")
+    assert.equal(customer?.href === dashboard?.href, false)
+    assert.equal(isNavItemActive("/crm/customer-360/cus_1", customer!), true)
+    assert.equal(isNavItemActive("/crm/dashboard-360", customer!), false)
+    assert.equal(isNavItemActive("/crm/dashboard-360", dashboard!), true)
+    assert.equal(isNavItemActive("/crm/clientes", dashboard!), false)
   })
 
   it("órfãs internas não entram no menu", () => {

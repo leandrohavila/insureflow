@@ -82,6 +82,14 @@ export const queryKeys = {
           "fields",
           fieldId,
         ] as const,
+      versions: (templateId: string) =>
+        [
+          "questionnaires",
+          "templates",
+          "detail",
+          templateId,
+          "versions",
+        ] as const,
     },
     submissions: {
       all: ["questionnaires", "submissions"] as const,

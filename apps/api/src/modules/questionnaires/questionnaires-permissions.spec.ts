@@ -13,8 +13,14 @@ function handlerMetadata(methodName: string) {
 }
 
 describe('permissões do questionário inteligente', () => {
-  it('exige gestão para publicar, compartilhar e revisar', () => {
+  it('exige gestão para publicar, restaurar, compartilhar e revisar', () => {
     expect(handlerMetadata('publishTemplateVersion')).toEqual([
+      'questionnaires:manage',
+    ]);
+    expect(handlerMetadata('restoreTemplateVersion')).toEqual([
+      'questionnaires:manage',
+    ]);
+    expect(handlerMetadata('createSubmission')).toEqual([
       'questionnaires:manage',
     ]);
     expect(handlerMetadata('createShare')).toEqual(['questionnaires:manage']);

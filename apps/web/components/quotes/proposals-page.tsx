@@ -16,6 +16,15 @@ import {
 
 import { CrmFilterChip, CrmFilterGroup } from "@/components/crm/crm-controls"
 import { CrmPageHeader } from "@/components/crm/crm-page-header"
+import {
+  CommercialDetailField,
+  CommercialMetricStrip,
+  commercialDetailPanelClass,
+  commercialFilterCardClass,
+  commercialPageClass,
+  commercialSplitLayoutClass,
+  commercialTableWrapClass,
+} from "@/components/crm/commercial-light-shell"
 import { StatusPill } from "@/components/crm/primitives"
 import {
   PROPOSAL_STATUS_TONE,
@@ -140,8 +149,11 @@ export function ProposalsPage() {
     [],
   )
 
+  const meta = listQuery.data?.meta
+  const withPdf = proposals.filter((item) => item.hasPdf).length
+
   return (
-    <PageContainer>
+    <PageContainer className={commercialPageClass}>
       <ContentContainer variant={dsContentLayoutVariant.quotations}>
         <CrmPageHeader
           badge="Comercial"
@@ -159,7 +171,26 @@ export function ProposalsPage() {
           ) : null}
         </CrmPageHeader>
 
-        <div className="mb-4 rounded-xl border border-[#D6CFC4] bg-white p-3!">
+        <CommercialMetricStrip
+          className="mb-4"
+          loading={listQuery.isLoading && !meta}
+          metrics={[
+            { key: "total", label: "Propostas", value: meta?.total ?? 0 },
+            {
+              key: "pdf",
+              label: "Com PDF (página)",
+              value: withPdf,
+              tone: "info",
+            },
+            {
+              key: "status",
+              label: "Filtro ativo",
+              value: status === "all" ? "Todas" : proposalStatusLabel(status),
+            },
+          ]}
+        />
+
+        <div className={cn(commercialFilterCardClass, "mb-4")}>
           <CrmFilterGroup label="Status da proposta">
             <CrmFilterChip
               pressed={status === "all"}
@@ -185,29 +216,31 @@ export function ProposalsPage() {
           </CrmFilterGroup>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-          <DataTable
-            columns={columns}
-            data={proposals}
-            loading={listQuery.isLoading}
-            error={listQuery.error}
-            errorTitle="Não foi possível carregar propostas."
-            onRetry={() => void listQuery.refetch()}
-            getRowId={(row) => row.id}
-            onRowClick={(row) => setSelectedId(row.id)}
-            pagination={{
-              meta: {
-                page,
-                totalPages: listQuery.data?.meta.totalPages ?? 1,
-                total: listQuery.data?.meta.total,
-              },
-              onPageChange: setPage,
-            }}
-            emptyTitle="Nenhum registro encontrado"
-            emptyDescription="Clique em Novo para começar."
-          />
+        <div className={commercialSplitLayoutClass}>
+          <div className={commercialTableWrapClass}>
+            <DataTable
+              columns={columns}
+              data={proposals}
+              loading={listQuery.isLoading}
+              error={listQuery.error}
+              errorTitle="Não foi possível carregar propostas."
+              onRetry={() => void listQuery.refetch()}
+              getRowId={(row) => row.id}
+              onRowClick={(row) => setSelectedId(row.id)}
+              pagination={{
+                meta: {
+                  page,
+                  totalPages: listQuery.data?.meta.totalPages ?? 1,
+                  total: listQuery.data?.meta.total,
+                },
+                onPageChange: setPage,
+              }}
+              emptyTitle="Nenhum registro encontrado"
+              emptyDescription="Gere propostas a partir de um comparativo de cotações."
+            />
+          </div>
 
-          <div className="rounded-xl border border-border/70 bg-[var(--crm-surface-raised)] p-4">
+          <div className={commercialDetailPanelClass}>
             {selected ? (
               <ProposalDetailPanel
                 proposal={selected}
@@ -267,7 +300,7 @@ export function ProposalsPage() {
                 }
               />
             ) : (
-              <p className="crm-text-meta text-foreground/60">
+              <p className="m-auto text-center text-sm text-[#5C6578]">
                 Selecione uma proposta para ver detalhes e ações.
               </p>
             )}
@@ -291,6 +324,18 @@ type ProposalDetailPanelProps = {
   onOpenComparison: () => void
 }
 
+function proposalTimeline(proposal: ProposalListItem) {
+  return [
+    { label: "Criada", at: proposal.createdAt },
+    { label: "PDF gerado", at: proposal.pdfGeneratedAt },
+    { label: "Enviada", at: proposal.sentAt },
+    { label: "Visualizada", at: proposal.viewedAt },
+    { label: "Respondida", at: proposal.respondedAt },
+    { label: "Expirada", at: proposal.expiredAt },
+    { label: "Atualizada", at: proposal.updatedAt },
+  ].filter((item) => Boolean(item.at))
+}
+
 function ProposalDetailPanel({
   proposal,
   busy,
@@ -303,16 +348,16 @@ function ProposalDetailPanel({
   onExpire,
   onOpenComparison,
 }: ProposalDetailPanelProps) {
+  const timeline = proposalTimeline(proposal)
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">
+        <div className="min-w-0">
+          <h3 className="truncate text-base font-semibold text-[#10294B]">
             {proposal.title ?? "Proposta comercial"}
           </h3>
-          <p className="crm-text-meta mt-1 text-foreground/65">
-            {entityLabel(proposal)}
-          </p>
+          <p className="mt-1 text-sm text-[#5C6578]">{entityLabel(proposal)}</p>
         </div>
         <StatusPill
           tone={PROPOSAL_STATUS_TONE[proposal.status]}
@@ -324,41 +369,60 @@ function ProposalDetailPanel({
       </div>
 
       <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div>
-          <dt className="crm-text-meta text-foreground/55">Valor</dt>
-          <dd className="font-medium">
-            {proposal.value != null
-              ? proposal.value.toLocaleString("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                })
-              : "—"}
-          </dd>
-        </div>
-        <div>
-          <dt className="crm-text-meta text-foreground/55">Seguradora</dt>
-          <dd>{proposal.quote?.insurer ?? "—"}</dd>
-        </div>
-        <div>
-          <dt className="crm-text-meta text-foreground/55">PDF</dt>
-          <dd>{proposal.hasPdf ? `v${proposal.pdfVersion}` : "Não gerado"}</dd>
-        </div>
-        <div>
-          <dt className="crm-text-meta text-foreground/55">Validade</dt>
-          <dd>{formatSubmissionDate(proposal.expiresAt)}</dd>
-        </div>
+        <CommercialDetailField label="Valor">
+          {proposal.value != null
+            ? proposal.value.toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              })
+            : "—"}
+        </CommercialDetailField>
+        <CommercialDetailField label="Seguradora">
+          {proposal.quote?.insurer ?? "—"}
+        </CommercialDetailField>
+        <CommercialDetailField label="PDF">
+          {proposal.hasPdf ? `v${proposal.pdfVersion}` : "Não gerado"}
+        </CommercialDetailField>
+        <CommercialDetailField label="Validade">
+          {formatSubmissionDate(proposal.expiresAt)}
+        </CommercialDetailField>
       </dl>
 
-      {proposal.signatureProvider ? (
-        <p className="crm-text-meta rounded-md border border-dashed border-border/70 px-3 py-2 text-foreground/65">
-          Assinatura eletrônica: {proposal.signatureStatus ?? "pendente"} (
-          {proposal.signatureProvider})
+      <div className="space-y-2 rounded-lg border border-[#D6CFC4] bg-[#FBF6EF] px-3 py-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#5C6578]">
+          Histórico de movimentações
         </p>
-      ) : (
-        <p className="crm-text-meta rounded-md border border-dashed border-border/70 px-3 py-2 text-foreground/55">
-          Estrutura preparada para assinatura eletrônica (integração futura).
+        <ul className="space-y-1.5">
+          {timeline.map((item) => (
+            <li
+              key={`${item.label}-${item.at}`}
+              className="flex items-center justify-between gap-2 text-xs text-[#10294B]"
+            >
+              <span>{item.label}</span>
+              <span className="tabular-nums text-[#5C6578]">
+                {formatSubmissionDate(item.at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-2 rounded-lg border border-dashed border-[#D6CFC4] px-3 py-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#5C6578]">
+          Documentos
         </p>
-      )}
+        {proposal.signatureProvider ? (
+          <p className="text-sm text-[#10294B]">
+            Assinatura eletrônica: {proposal.signatureStatus ?? "pendente"} (
+            {proposal.signatureProvider})
+          </p>
+        ) : (
+          <p className="text-sm text-[#5C6578]">
+            Assinatura eletrônica: integração com provedor é etapa futura. PDF
+            profissional disponível via geração no sistema.
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-col gap-[var(--if-layout-button-gap)]">
         <Button
@@ -377,7 +441,7 @@ function ProposalDetailPanel({
         </Button>
         <Button
           type="button"
-          variant="info"
+          variant="crmSecondary"
           className="h-9 justify-start"
           disabled={!proposal.hasPdf}
           onClick={onDownloadPdf}

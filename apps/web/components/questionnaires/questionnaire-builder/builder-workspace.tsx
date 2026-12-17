@@ -55,6 +55,7 @@ type QuestionnaireBuilderWorkspaceProps = {
   onInsertBlock?: () => void
   onBlankTemplate?: () => void
   templateName?: string
+  templateVersion?: number
   templateStatusLabel?: string
 }
 
@@ -93,6 +94,7 @@ export const QuestionnaireBuilderWorkspace = memo(
     onInsertBlock,
     onBlankTemplate,
     templateName,
+    templateVersion,
     templateStatusLabel,
   }: QuestionnaireBuilderWorkspaceProps) {
     const canvasRef = useRef<HTMLDivElement>(null)
@@ -151,17 +153,22 @@ export const QuestionnaireBuilderWorkspace = memo(
           {templateName ? (
             <div
               data-builder-level="template"
-              className="shrink-0 rounded-2xl border border-[#e4ddd2] border-l-[3px] border-l-[var(--avila-gold-600)] bg-[var(--avila-paper)] px-[var(--if-space-5)] py-[var(--if-space-4)] shadow-[0_1px_2px_rgb(16_41_75/0.04)]"
+              className="shrink-0 rounded-xl border border-[#D6CFC4] border-l-[3px] border-l-[#C09048] bg-white px-4! py-3! shadow-[0_1px_2px_rgb(16_41_75/0.04)]"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">
-                Template
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5C6578]">
+                Template em edição
               </p>
-              <div className="mt-1 flex min-w-0 items-center gap-[var(--if-space-3)]">
-                <h2 className="truncate text-lg font-semibold tracking-[-0.03em] md:text-xl">
+              <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="min-w-0 flex-1 break-words text-lg font-semibold tracking-tight text-[#10294B] md:text-xl">
                   {templateName}
                 </h2>
+                {typeof templateVersion === "number" ? (
+                  <span className="shrink-0 rounded-full bg-[#F3EEE6] px-2.5 py-0.5 text-xs font-semibold text-[#10294B]">
+                    v{templateVersion}
+                  </span>
+                ) : null}
                 {templateStatusLabel ? (
-                  <span className="shrink-0 rounded-full border border-[#d6cfc4] bg-[var(--avila-ivory)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#5c6578]">
+                  <span className="shrink-0 rounded-full bg-[#E7F3EA] px-2.5 py-0.5 text-xs font-semibold text-[#1F6B3A]">
                     {templateStatusLabel}
                   </span>
                 ) : null}

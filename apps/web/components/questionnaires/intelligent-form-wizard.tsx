@@ -246,25 +246,29 @@ export function IntelligentFormWizard({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="avila-crm-canvas flex max-h-[min(920px,calc(100dvh-1.5rem))] w-[min(760px,calc(100%-1.5rem))] max-w-none flex-col gap-0 overflow-hidden bg-[var(--avila-ivory)] p-0 text-[var(--avila-navy-900)] sm:max-w-[760px]">
-        <DialogHeader className="sr-only">
-          <DialogTitle>
+      <DialogContent
+        size="lg"
+        className="avila-crm-canvas flex max-h-[min(920px,calc(100dvh-1.5rem))] w-[min(760px,calc(100%-1.5rem))] max-w-none flex-col gap-0 overflow-hidden border-[var(--commercial-border)] bg-[var(--avila-ivory)] p-0 text-[var(--avila-navy-900)] sm:max-w-[760px]"
+      >
+        <DialogHeader className="shrink-0 space-y-1 border-b border-[var(--commercial-border)] bg-[var(--commercial-card)] px-4! py-3! sm:px-5!">
+          <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--avila-gold-600)] uppercase">
+            Preenchimento interno · Corretor
+          </p>
+          <DialogTitle className="text-base font-semibold tracking-tight sm:text-lg">
             {template?.name ?? "Questionário"}
-            {leadName ? ` de ${leadName}` : ""}
+            {leadName ? ` · ${leadName}` : ""}
           </DialogTitle>
-          <DialogDescription>
-            Preenchimento interno pelo corretor. O cadastro do lead não é alterado.
+          <DialogDescription className="text-sm text-[var(--commercial-muted)]">
+            Formulário operacional do CRM — distinto do link público do cliente. O
+            cadastro do Lead não é alterado automaticamente aqui.
           </DialogDescription>
         </DialogHeader>
 
         {choosingBranch ? (
           <div className="space-y-4 p-4 sm:p-6">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-[var(--avila-gold-600)] uppercase">
-                Novo questionário
-              </p>
-              <h2 className="mt-1 text-lg font-semibold">Escolha o ramo</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <h2 className="text-lg font-semibold">Escolha o ramo</h2>
+              <p className="mt-1 text-sm text-[var(--commercial-muted)]">
                 {leadName ? `${leadName}. ` : ""}O preenchimento fica com o corretor.
               </p>
             </div>

@@ -2,8 +2,9 @@
 
 import type { LucideIcon } from "lucide-react"
 import { X } from "lucide-react"
-import type { CSSProperties, ReactNode } from "react"
+import type { ReactNode } from "react"
 
+import { commercialLightSurfaceStyle } from "@/components/crm/commercial-light-shell"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -21,27 +22,10 @@ import { cn } from "@/lib/utils"
  * 600px no desktop e largura total no mobile, sempre na paleta clara Ávila.
  */
 export const crmFormDrawerContentClass =
-  "crm-form-drawer h-dvh max-h-dvh w-full max-w-none gap-0 overflow-hidden border-[#e4ddd2] bg-[#F6F1E8] p-0 text-[#10294B] [color-scheme:light] data-[side=right]:w-full data-[side=right]:sm:w-[600px] data-[side=right]:sm:max-w-[600px]!"
+  "crm-form-drawer h-dvh max-h-dvh w-full max-w-none gap-0 overflow-hidden border-[var(--accent)] bg-[var(--avila-ivory)] p-0 text-[var(--commercial-ink)] [color-scheme:light] data-[side=right]:w-full data-[side=right]:sm:w-[600px] data-[side=right]:sm:max-w-[600px]!"
 
 export const crmDrawerInputClass =
-  "h-9! w-full min-w-0 rounded-lg border! border-[#D6CFC4]! bg-white! px-3! text-sm! text-[#10294B]! shadow-none! outline-none [color-scheme:light] placeholder:text-[#5C6578]! focus-visible:border-[#10294B]! focus-visible:ring-2! focus-visible:ring-[#10294B]/20!"
-
-const lightTokens = {
-  backgroundColor: "#F6F1E8",
-  color: "#10294B",
-  "--background": "#F6F1E8",
-  "--foreground": "#10294B",
-  "--card": "#FFFCFA",
-  "--card-foreground": "#10294B",
-  "--popover": "#FFFCFA",
-  "--popover-foreground": "#10294B",
-  "--muted-foreground": "#5C6578",
-  "--border": "#D6CFC4",
-  "--input": "#D6CFC4",
-  "--primary": "#10294B",
-  "--primary-foreground": "#FFFCFA",
-  "--ring": "#10294B",
-} as CSSProperties
+  "h-9! w-full min-w-0 rounded-lg border! border-[var(--commercial-border)]! bg-[var(--commercial-card)]! px-3! text-sm! text-[var(--commercial-ink)]! shadow-none! outline-none [color-scheme:light] placeholder:text-[var(--commercial-muted)]! focus-visible:border-[var(--avila-navy-900)]! focus-visible:ring-2! focus-visible:ring-[var(--avila-navy-900)]/20!"
 
 export function CrmFormDrawer({
   open,
@@ -58,7 +42,7 @@ export function CrmFormDrawer({
         side="right"
         showCloseButton={false}
         className={crmFormDrawerContentClass}
-        style={lightTokens}
+        style={commercialLightSurfaceStyle}
       >
         {children}
       </SheetContent>

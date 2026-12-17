@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from "framer-motion"
 import type { SessionPayload } from "@repo/auth"
 
 import { useOperationalNav } from "@/lib/navigation/use-operational-nav"
-import type { NavItem } from "@/lib/navigation"
+import { isNavItemActive } from "@/lib/navigation"
 import { RoleBadge } from "@/components/auth/role-badge"
 import { GrupoAvilaLogo } from "@/components/branding/grupo-avila-logo"
 import { PoweredByInsureFlow } from "@/components/branding/powered-by-insureflow"
@@ -28,17 +28,6 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { easeOut, slideInLeft, springSnappy } from "@/lib/motion"
 import { cn } from "@/lib/utils"
-
-function isNavActive(pathname: string, item: NavItem) {
-  const prefix = item.activePrefix ?? item.href
-  if (prefix === "/") {
-    return pathname === "/" || pathname === ""
-  }
-  if (item.exact) {
-    return pathname === prefix || pathname === `${prefix}/`
-  }
-  return pathname === prefix || pathname.startsWith(`${prefix}/`)
-}
 
 type AppSidebarProps = {
   session: SessionPayload
@@ -97,7 +86,7 @@ export function AppSidebar({ session }: AppSidebarProps) {
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5 px-2">
                 {group.items.map((item, index) => {
-                  const active = isNavActive(pathname, item)
+                  const active = isNavItemActive(pathname, item)
                   return (
                     <SidebarMenuItem key={item.href} className="relative">
                       <motion.div

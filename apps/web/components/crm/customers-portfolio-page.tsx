@@ -82,7 +82,7 @@ const columns: CrmTableColumn<PortfolioCustomer>[] = [
   {
     key: "products",
     header: "Produtos",
-    hideOnMobile: true,
+    hideBelowLg: true,
     render: (row) => (
       <span className="text-sm text-muted-foreground">
         {row.products[0] ?? "Seguro"}
@@ -93,7 +93,7 @@ const columns: CrmTableColumn<PortfolioCustomer>[] = [
   {
     key: "policies",
     header: "Apólices",
-    hideOnMobile: true,
+    hideBelowLg: true,
     render: (row) => (
       <span className="tabular-nums text-sm text-muted-foreground">
         {row.policyCount}
@@ -122,7 +122,7 @@ const columns: CrmTableColumn<PortfolioCustomer>[] = [
   {
     key: "renewal",
     header: "Renovação",
-    hideOnMobile: true,
+    hideBelowLg: true,
     render: (row) => (
       <span className="text-xs text-muted-foreground">
         {row.renewalDate
@@ -134,7 +134,7 @@ const columns: CrmTableColumn<PortfolioCustomer>[] = [
   {
     key: "activity",
     header: "Última interação",
-    hideOnMobile: true,
+    hideBelowLg: true,
     className: "text-right text-muted-foreground",
     render: (row) => (
       <span className="text-xs">
@@ -143,6 +143,107 @@ const columns: CrmTableColumn<PortfolioCustomer>[] = [
     ),
   },
 ]
+
+function productLabel(row: PortfolioCustomer) {
+  const first = row.products[0] ?? "Seguro"
+  return row.products.length > 1 ? `${first} +${row.products.length - 1}` : first
+}
+
+function PortfolioMobileList({
+  customers,
+  title,
+  subtitle,
+  onSelect,
+}: {
+  customers: PortfolioCustomer[]
+  title: string
+  subtitle: string
+  onSelect: (row: PortfolioCustomer) => void
+}) {
+  return (
+    <section className="min-w-0 space-y-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold tracking-[-0.02em]">{title}</p>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+      {customers.length === 0 ? (
+        <p className="rounded-2xl border border-white/[0.06] px-4 py-6 text-sm text-muted-foreground">
+          Nenhum segurado encontrado para esta pesquisa.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {customers.map((row) => (
+            <li key={row.id}>
+              <article className="min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5!">
+                <button
+                  type="button"
+                  className="w-full min-w-0 text-left"
+                  onClick={() => onSelect(row)}
+                >
+                  <p className="truncate text-sm font-medium tracking-[-0.02em]">
+                    {row.name}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {row.companyName ?? row.email ?? "Sem empresa"}
+                  </p>
+                </button>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <CustomerLifecycleBadge stage={row.lifecycleStage} />
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "rounded-full text-[10px]",
+                      row.healthLevel === "risk" &&
+                        "border-rose-400/35 text-rose-200",
+                      row.healthLevel === "attention" &&
+                        "border-amber-400/35 text-amber-200",
+                      row.healthLevel === "good" &&
+                        "border-sky-400/35 text-sky-200",
+                      row.healthLevel === "excellent" &&
+                        "border-emerald-400/35 text-emerald-200",
+                    )}
+                  >
+                    {row.healthScore}%
+                  </Badge>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Produtos</dt>
+                    <dd className="break-words">{productLabel(row)}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Apólices</dt>
+                    <dd className="tabular-nums">{row.policyCount}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Renovação</dt>
+                    <dd className="break-words">
+                      {row.renewalDate
+                        ? renewalStatusLabel(row.renewalStatus)
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Última interação</dt>
+                    <dd className="break-words">
+                      {formatLastInteraction(row.lastInteractionAt)}
+                    </dd>
+                  </div>
+                </dl>
+                <Link
+                  href={`/crm/customer-360/${row.id}`}
+                  className="mt-3 inline-block text-[11px] font-medium text-primary hover:underline"
+                >
+                  Customer 360
+                </Link>
+              </article>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 export function CustomersPortfolioPage() {
   const reduce = useReducedMotion()
@@ -285,11 +386,11 @@ export function CustomersPortfolioPage() {
         ))}
       </div>
 
-      <motion.div className="relative max-w-md">
+      <motion.div className="relative w-full min-w-0 max-w-md">
         <Filter className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/60" />
         <Input
           placeholder="Buscar por nome, documento, empresa, lifecycle ou produto…"
-          className="h-10 rounded-full border-white/[0.08] bg-white/[0.04] pl-10"
+          className="h-10 w-full min-w-0 rounded-full border-white/[0.08] bg-white/[0.04] pl-10!"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
         />
@@ -311,14 +412,24 @@ export function CustomersPortfolioPage() {
           title="Não foi possível exibir a carteira."
           description="Erro ao renderizar clientes operacionais."
         >
-          <CrmRecordTable
-            data={customers}
-            columns={columns}
-            getRowId={(row) => row.id}
-            onRowClick={handleCustomerSelect}
-            title="Carteira ativa"
-            subtitle={`${customers.length} segurado(s) · lifecycle: ${customerLifecycleLabel("active_customer")} e onboarding`}
-          />
+          <div className="md:hidden">
+            <PortfolioMobileList
+              customers={customers}
+              title="Carteira ativa"
+              subtitle={`${customers.length} segurado(s) · lifecycle: ${customerLifecycleLabel("active_customer")} e onboarding`}
+              onSelect={handleCustomerSelect}
+            />
+          </div>
+          <div className="hidden min-w-0 md:block">
+            <CrmRecordTable
+              data={customers}
+              columns={columns}
+              getRowId={(row) => row.id}
+              onRowClick={handleCustomerSelect}
+              title="Carteira ativa"
+              subtitle={`${customers.length} segurado(s) · lifecycle: ${customerLifecycleLabel("active_customer")} e onboarding`}
+            />
+          </div>
         </RelationshipWorkspaceBoundary>
       )}
 

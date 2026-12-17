@@ -8,9 +8,15 @@ import { useCanManage } from "@/components/auth/session-provider"
 import { QuestionnaireNavTabs } from "@/components/questionnaires/questionnaire-nav-tabs"
 import { QuestionnaireBuilderHeader } from "@/components/questionnaires/questionnaire-builder/builder-header"
 import {
+  isPublishDisabled,
+  publishDisabledReason,
+} from "@/components/questionnaires/questionnaire-builder/builder-publish.util"
+import { BuilderShareDialog } from "@/components/questionnaires/questionnaire-builder/builder-share-dialog"
+import {
   BuilderConfirmDialog,
   type BuilderConfirmState,
 } from "@/components/questionnaires/questionnaire-builder/builder-confirm-dialog"
+import { canSharePublishedTemplate } from "@/lib/questionnaires/builder-share.util"
 import { QuestionnaireBuilderWorkspace } from "@/components/questionnaires/questionnaire-builder/builder-workspace"
 import {
   PAGE_SIZE,
@@ -131,6 +137,7 @@ export function QuestionnaireTemplatesPage() {
   const [rulesOpen, setRulesOpen] = useState(false)
   const [blockLibraryOpen, setBlockLibraryOpen] = useState(false)
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [wizardPending, setWizardPending] = useState(false)
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [createdTemplateName, setCreatedTemplateName] = useState<string>()
@@ -787,11 +794,18 @@ export function QuestionnaireTemplatesPage() {
   }
 
   function handlePublish() {
-    if (!selectedTemplate) return
-    updateTemplate.mutate({
-      id: selectedTemplate.id,
-      input: { status: "active" },
-    })
+    if (isPublishDisabled(selectedTemplate) || !selectedTemplate) return
+    updateTemplate.mutate(
+      {
+        id: selectedTemplate.id,
+        input: { status: "active" },
+      },
+      {
+        onSuccess: () => {
+          setShareOpen(true)
+        },
+      },
+    )
   }
 
   const reorderPending =
@@ -799,12 +813,12 @@ export function QuestionnaireTemplatesPage() {
   const previewPresentation = previewMode === "collapsed" ? "docked" : previewMode
   const previewPanelClass = cn(
     "min-h-0 min-w-0",
-    "fixed inset-x-0 bottom-0 z-40 flex h-[min(46vh,22rem)] w-full flex-col bg-[var(--avila-ivory)] p-3 shadow-2xl",
-    "md:inset-y-0 md:inset-x-auto md:right-0 md:h-auto md:w-[min(100vw,24rem)]",
+    "fixed inset-x-0 bottom-0 z-40 flex h-[min(48vh,24rem)] w-full flex-col bg-[#F6F1E8] p-3 shadow-2xl",
+    "md:inset-y-0 md:inset-x-auto md:right-0 md:h-auto md:w-[min(100vw,26rem)]",
     "xl:static xl:z-auto xl:h-full xl:shrink-0 xl:bg-transparent xl:p-0 xl:shadow-none",
     previewMode === "expanded"
-      ? "xl:w-[min(34vw,28rem)]"
-      : "xl:w-[18rem] min-[1440px]:w-[22rem]",
+      ? "xl:w-[min(36vw,30rem)]"
+      : "xl:w-[20rem] min-[1440px]:w-[24rem]",
   )
 
   return (
@@ -824,7 +838,6 @@ export function QuestionnaireTemplatesPage() {
           autoSaveStatus={autoSaveStatus}
           onSearchChange={setSearchInput}
           onStatusChange={setStatus}
-          onImport={() => setTemplateDialogOpen(true)}
           onNewTemplate={() => {
             setEditingTemplate(null)
             setWizardOpen(true)
@@ -837,16 +850,25 @@ export function QuestionnaireTemplatesPage() {
           onToggleBlocks={() => setBlockLibraryOpen(true)}
           onSave={() => void handleSave()}
           onPublish={handlePublish}
+          onShare={() => setShareOpen(true)}
           previewOpen={previewMode !== "collapsed"}
           canManage={canManage}
-          publishDisabled={
-            !selectedTemplate || selectedTemplate.status === "active"
-          }
+          onVersionRestored={(template) => {
+            setSelectedTemplateId(template.id)
+            setSelectedFieldId(null)
+            setFieldDirty(false)
+          }}
+          publishDisabled={isPublishDisabled(selectedTemplate)}
+          publishDisabledReason={publishDisabledReason(selectedTemplate, {
+            dirty: fieldDirty,
+          })}
+          shareDisabled={!canSharePublishedTemplate(selectedTemplate)}
+          shareDisabledReason="Publique o template (status Ativo) para compartilhar o link."
           savePending={templatesQuery.isFetching || fieldsQuery.isFetching}
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 gap-[var(--if-space-4)] overflow-hidden">
-          <div className="hidden h-full min-h-0 w-[16.5rem] shrink-0 min-[1600px]:w-[18rem] xl:flex xl:flex-col">
+          <div className="hidden h-full min-h-0 w-[17rem] shrink-0 min-[1600px]:w-[19rem] xl:flex xl:flex-col">
               <QuestionnaireTemplateList
               templates={templates}
               selectedId={selectedTemplate?.id ?? null}
@@ -926,12 +948,19 @@ export function QuestionnaireTemplatesPage() {
                   }
                 }}
                 templateName={selectedTemplate.name}
+                templateVersion={selectedTemplate.version}
                 templateStatusLabel={statusLabels[selectedTemplate.status]}
               />
               </div>
             ) : (
-              <div className="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed border-[#d6cfc4] bg-[var(--avila-paper)] p-[var(--if-space-8)] text-center text-sm text-[#5c6578]">
-                Selecione ou crie um template para editar perguntas.
+              <div className="flex h-full min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-[#D6CFC4] bg-white px-8! py-10! text-center">
+                <p className="text-sm font-semibold text-[#10294B]">
+                  Nenhum template selecionado
+                </p>
+                <p className="mt-1 max-w-sm text-sm text-[#5C6578]">
+                  Selecione um template na lista ou crie um novo para montar
+                  seções e perguntas no editor.
+                </p>
               </div>
             )}
           </section>
@@ -1076,6 +1105,13 @@ export function QuestionnaireTemplatesPage() {
           onOpenChange={(open) => {
             if (!open) closeConfirm()
           }}
+        />
+
+        <BuilderShareDialog
+          open={canManage && shareOpen}
+          template={selectedTemplate}
+          canManage={canManage}
+          onOpenChange={setShareOpen}
         />
 
         <Sheet open={templatesOpen} onOpenChange={setTemplatesOpen}>

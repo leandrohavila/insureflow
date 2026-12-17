@@ -39,6 +39,24 @@ describe("computeLeadCaptureMetrics", () => {
     })
   })
 
+  it("uses list meta.counts without summing business units", () => {
+    expect(
+      computeLeadCaptureMetrics({
+        total: 34,
+        insurance: 20,
+        realEstate: 18,
+        counts: { new: 10, contacted: 3, qualified: 0, converted: 19 },
+      }),
+    ).toMatchObject({
+      total: 34,
+      novos: 10,
+      emAtendimento: 3,
+      cotacaoEnviada: 0,
+      fechados: 19,
+      perdidos: 2,
+    })
+  })
+
   it("returns null conversion when there are no leads", () => {
     expect(
       computeLeadCaptureMetrics({

@@ -29,16 +29,14 @@ export function isValidCpfDigits(digits: string): boolean {
   return digits === `${base}${d1}${d2}`;
 }
 
-function cnpjWeight(index: number): number {
-  const weights = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-  return weights[index] ?? weights[index - weights.length] ?? 2;
-}
-
 function cnpjCheckDigit(digits: string): number {
+  const weights =
+    digits.length === 12
+      ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+      : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
   let sum = 0;
-  const offset = CNPJ_LENGTH - digits.length - 1;
   for (let i = 0; i < digits.length; i += 1) {
-    sum += Number(digits[i]) * cnpjWeight(i + offset);
+    sum += Number(digits[i]) * weights[i];
   }
   const mod = sum % 11;
   return mod < 2 ? 0 : 11 - mod;

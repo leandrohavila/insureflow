@@ -22,14 +22,10 @@ import {
   Eye,
   Mail,
   MoreHorizontal,
-  Pencil,
   Phone,
-  Trash2,
   Upload,
   UserPlus,
 } from "lucide-react"
-import { hasPermission, type Permission } from "@repo/auth"
-
 import { PermissionGate } from "@/components/auth/permission-gate"
 import {
   useCanManage,
@@ -43,10 +39,22 @@ import { LeadCreateEmptyActions, LeadCreateMenu } from "@/components/leads/lead-
 import { LeadCaptureMetricsGrid } from "@/components/leads/lead-capture-metrics"
 import { LeadDialog } from "@/components/leads/lead-dialog"
 import { LeadDetailSheet } from "@/components/leads/lead-detail-sheet"
+import { LeadActionMenuContent } from "@/components/leads/lead-action-menu"
+import { LeadListMobile } from "@/components/leads/lead-list-mobile"
 import { LeadSheetV2 } from "@/components/leads/lead-sheet-v2"
+import {
+  LEAD_STATUS_LABEL,
+  LEAD_STATUS_TONE,
+} from "@/components/leads/lead-shared"
+import { StatusPill } from "@/components/crm/primitives"
+import {
+  commercialPageClass,
+  commercialTableWrapClass,
+} from "@/components/crm/commercial-light-shell"
 import { ActivityFormDialog } from "@/components/activities/activity-form-dialog"
 import { QuestionnaireSubmissionDetailSheet } from "@/components/questionnaires/questionnaire-submission-detail-sheet"
 import { IntelligentFormWizard } from "@/components/questionnaires/intelligent-form-wizard"
+import { IntelligentQuestionnaireShareDialog } from "@/components/questionnaires/intelligent-questionnaire-share-dialog"
 import { QuestionnaireSubmissionDialog } from "@/components/questionnaires/questionnaire-submission-dialog"
 import { ActionToast } from "@/components/shared"
 import {
@@ -72,8 +80,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -105,7 +111,12 @@ import { resetLeadSaveMutations } from "@/lib/data-access/modules/leads/lead-dia
 import { NEXT_CONTACT_ACTIVITY_OPTIONS } from "@/lib/data-access/modules/leads/lead-next-contact-form"
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value"
 import { useBusinessUnits } from "@/lib/data-access/modules/business-units"
-import { CrmFilterChip, crmFilterFieldClass } from "@/components/crm/crm-controls"
+import {
+  CrmFilterChip,
+  crmFilterCardClass,
+  crmFilterFieldClass,
+} from "@/components/crm/crm-controls"
+import { computeLeadCaptureMetrics } from "@/lib/leads/lead-capture-metrics"
 import { useLeadCaptureMetrics } from "@/lib/leads/use-lead-capture-metrics"
 import {
   defaultInterestsForLeadIntent,
@@ -128,7 +139,6 @@ import {
   deriveLeadPriority,
   LEAD_OPERATIONAL_BADGE_LABEL,
   LEAD_PRIORITY_LABEL,
-  leadTelHref,
   leadWhatsAppHref,
 } from "@/lib/leads/lead-operational-signals"
 import { useCreateActivity } from "@/lib/data-access/modules/activities"
@@ -166,24 +176,10 @@ const sortLabels: Record<LeadListSort, string> = {
   lastContact: "Última interação",
 }
 
-const statusLabels: Record<LeadStatus, string> = {
-  new: "Novo",
-  contacted: "Contatado",
-  qualified: "Qualificado",
-  converted: "Convertido",
-  lost: "Perdido",
-}
-
-const statusStyles: Record<LeadStatus, string> = {
-  new: "border-[#D6CFC4] bg-white text-[#10294B]",
-  contacted: "border-[#C9C3E4] bg-[#F4F1FA] text-[#3E3570]",
-  qualified: "border-[#C09048] bg-[#FBF6EF] text-[#10294B]",
-  converted: "border-[#B7D7C8] bg-[#E8F5EF] text-[#1F6B4A]",
-  lost: "border-[#E4C4C4] bg-[#F8ECEC] text-[#8C3030]",
-}
+const statusLabels = LEAD_STATUS_LABEL
 
 const leadActionButtonClass =
-  "h-9 w-auto max-w-full min-w-0 justify-center gap-1 overflow-hidden px-2.5! text-xs font-semibold"
+  "h-8 w-auto max-w-full min-w-0 justify-center gap-1 overflow-hidden px-2.5! text-xs font-semibold"
 
 function LeadIconButton({
   label,
@@ -199,11 +195,11 @@ function LeadIconButton({
   children: ReactNode
 }) {
   const toneClass = {
-    phone: "text-[#1F6B4A]",
-    whatsapp: "text-[#128C7E]",
-    schedule: "text-[#8A6230]",
-    view: "text-[#10294B]",
-    muted: "text-[#5C6578]",
+    phone: "text-[var(--crm-pill-success-fg)]",
+    whatsapp: "text-[var(--avila-action-whatsapp-hover)]",
+    schedule: "text-[var(--crm-pill-warn-fg)]",
+    view: "text-[var(--commercial-ink)]",
+    muted: "text-[var(--commercial-muted)]",
   }[tone]
   return (
     <Tooltip>
@@ -320,6 +316,8 @@ export function LeadsPage() {
   const [page, setPage] = useState(1)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [questionnaireLead, setQuestionnaireLead] = useState<Lead | null>(null)
+  const [shareQuestionnaireLead, setShareQuestionnaireLead] =
+    useState<Lead | null>(null)
   const [intelligentForm, setIntelligentForm] = useState<{
     lead: Lead
     templateId: string | null
@@ -382,7 +380,34 @@ export function LeadsPage() {
     [businessUnitId, interestCategory, mineOnly, page, period, search, sort, source, status],
   )
 
+  /** Contadores alinhados ao mesmo escopo da lista (sem filtro de status). */
+  const indicatorFilters = useMemo<LeadListFilters>(
+    () => ({
+      search,
+      source,
+      mine: mineOnly,
+      businessUnitId: businessUnitId === "all" ? undefined : businessUnitId,
+      interestCategory:
+        interestCategory === "all" ? undefined : interestCategory,
+      createdWithinDays: period === "all" ? undefined : Number(period) as 7 | 30 | 90,
+      page: 1,
+      limit: 1,
+    }),
+    [businessUnitId, interestCategory, mineOnly, period, search, source],
+  )
+
   const leadsQuery = useLeads(filters)
+  const indicatorsQuery = useLeads(indicatorFilters)
+  const listAlignedMetrics = useMemo(
+    () =>
+      computeLeadCaptureMetrics({
+        total: indicatorsQuery.data?.meta.total ?? 0,
+        insurance: 0,
+        realEstate: 0,
+        counts: indicatorsQuery.data?.meta.counts ?? null,
+      }),
+    [indicatorsQuery.data?.meta.counts, indicatorsQuery.data?.meta.total],
+  )
   const captureMetrics = useLeadCaptureMetrics()
   const createLead = useCreateLead()
   const updateLead = useUpdateLead(filters)
@@ -719,7 +744,7 @@ export function LeadsPage() {
         header: "Lead",
         sticky: "left",
         className:
-          "w-[138px] max-w-[138px] overflow-hidden static! left-auto! z-auto! shadow-none! backdrop-blur-none!",
+          "w-[200px] min-w-[180px] max-w-[240px] overflow-hidden static! left-auto! z-auto! shadow-none! backdrop-blur-none!",
         render: (row) => {
           const priority = deriveLeadPriority(row)
           const badges = deriveLeadOperationalBadges(row)
@@ -739,7 +764,7 @@ export function LeadsPage() {
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <p className="line-clamp-2 w-full text-left text-sm font-semibold leading-5 tracking-tight break-words text-foreground" />
+                      <p className="line-clamp-2 w-full text-left text-sm font-semibold leading-5 tracking-tight break-words text-[var(--commercial-ink)]" />
                     }
                   >
                     {row.name}
@@ -752,9 +777,12 @@ export function LeadsPage() {
                   <span
                     className={cn(
                       "rounded-full px-1.5! py-0.5! text-[10px] font-semibold",
-                      priority === "high" && "bg-[#F8ECEC] text-[#8C3030]",
-                      priority === "medium" && "bg-[#FBF6EF] text-[#8A6230]",
-                      priority === "low" && "bg-[#F6F1E8] text-[#5C6578]",
+                      priority === "high" &&
+                        "bg-[var(--crm-pill-danger-bg)] text-[var(--crm-pill-danger-fg)]",
+                      priority === "medium" &&
+                        "bg-[var(--crm-pill-warn-bg)] text-[var(--crm-pill-warn-fg)]",
+                      priority === "low" &&
+                        "bg-[var(--crm-pill-neutral-bg)] text-[var(--commercial-muted)]",
                     )}
                   >
                     {LEAD_PRIORITY_LABEL[priority]}
@@ -764,10 +792,14 @@ export function LeadsPage() {
                       key={badge}
                       className={cn(
                         "text-[11px] font-medium",
-                        badge === "no_contact" && "text-info",
-                        badge === "contact_today" && "text-success",
-                        badge === "overdue" && "text-destructive",
-                        badge === "renewal_soon" && "text-warning-foreground",
+                        badge === "no_contact" &&
+                          "text-[var(--crm-pill-info-fg)]",
+                        badge === "contact_today" &&
+                          "text-[var(--crm-pill-success-fg)]",
+                        badge === "overdue" &&
+                          "text-[var(--crm-pill-danger-fg)]",
+                        badge === "renewal_soon" &&
+                          "text-[var(--crm-pill-warn-fg)]",
                       )}
                     >
                       {LEAD_OPERATIONAL_BADGE_LABEL[badge]}
@@ -782,9 +814,9 @@ export function LeadsPage() {
       {
         key: "contact",
         header: "Contato",
-        className: "w-[140px] max-w-[140px] overflow-hidden",
+        className: "w-[168px] min-w-[148px] max-w-[200px] overflow-hidden",
         render: (row) => (
-          <div className="flex w-full min-w-0 flex-col justify-center gap-1 text-[13px] leading-none text-foreground">
+          <div className="flex w-full min-w-0 flex-col justify-center gap-1 text-[13px] leading-snug text-[var(--commercial-ink)]">
             {row.phone ? (
               <Tooltip>
                 <TooltipTrigger
@@ -792,7 +824,7 @@ export function LeadsPage() {
                     <span className="flex w-full min-w-0 items-center gap-1.5" />
                   }
                 >
-                  <Phone className="size-3.5 shrink-0 text-success" />
+                  <Phone className="size-3.5 shrink-0 text-[var(--crm-pill-success-fg)]" />
                   <span className="min-w-0 truncate">{row.phone}</span>
                 </TooltipTrigger>
                 <TooltipContent>{row.phone}</TooltipContent>
@@ -805,7 +837,7 @@ export function LeadsPage() {
                     <span className="flex w-full min-w-0 items-center gap-1.5" />
                   }
                 >
-                  <Mail className="size-3.5 shrink-0 text-info" />
+                  <Mail className="size-3.5 shrink-0 text-[var(--crm-pill-info-fg)]" />
                   <span className="min-w-0 truncate">{row.email}</span>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs text-left whitespace-normal">
@@ -820,27 +852,25 @@ export function LeadsPage() {
       {
         key: "status",
         header: "Status",
-        className: "w-[92px] max-w-[92px] overflow-hidden",
+        className: "w-[108px] min-w-[96px] max-w-[120px] overflow-hidden",
         render: (row) => (
-          <span
-            className={cn(
-              "inline-flex h-6 items-center rounded-full border px-2.5! text-[11px] font-semibold leading-none",
-              statusStyles[row.status],
-            )}
-          >
-            {statusLabels[row.status]}
-          </span>
+          <StatusPill tone={LEAD_STATUS_TONE[row.status]} size="sm">
+            {LEAD_STATUS_LABEL[row.status]}
+          </StatusPill>
         ),
       },
       {
         key: "owner",
         header: "Responsável",
         hideOnMobile: true,
-        className: "w-[76px] max-w-[76px] overflow-hidden",
+        className: "w-[120px] min-w-[100px] max-w-[140px] overflow-hidden",
         render: (row) => {
           const owner = leadOwnerDisplayName(row) || "—"
           return (
-            <span className="block truncate text-sm text-foreground" title={owner}>
+            <span
+              className="block truncate text-sm text-[var(--commercial-ink)]"
+              title={owner}
+            >
               {owner}
             </span>
           )
@@ -850,10 +880,10 @@ export function LeadsPage() {
         key: "source",
         header: "Origem",
         hideOnMobile: true,
-        className: "w-[52px] max-w-[52px] overflow-hidden",
+        className: "w-[110px] min-w-[96px] max-w-[140px] overflow-hidden",
         render: (row) => (
           <span
-            className="block max-w-[11rem] truncate text-sm text-foreground"
+            className="block truncate text-sm text-[var(--commercial-ink)]"
             title={row.source || undefined}
           >
             {row.source || "—"}
@@ -864,7 +894,7 @@ export function LeadsPage() {
         key: "lastInteraction",
         header: "Última interação",
         hideOnMobile: true,
-        className: "w-[92px] max-w-[92px] overflow-hidden",
+        className: "w-[128px] min-w-[112px] max-w-[148px] overflow-hidden",
         render: (row) => {
           const when = formatLeadMoment(
             row.lastInteractionAt ?? row.lastContactAt,
@@ -872,10 +902,10 @@ export function LeadsPage() {
           const label = when ?? "Sem interação"
           return (
             <span
-              className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm text-foreground"
+              className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm text-[var(--commercial-ink)]"
               title={label}
             >
-              <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" />
+              <CalendarClock className="size-3.5 shrink-0 text-[var(--commercial-muted)]" />
               <span className="min-w-0 truncate">{label}</span>
             </span>
           )
@@ -883,18 +913,23 @@ export function LeadsPage() {
       },
       {
         key: "pipeline",
-        header: "Pipeline",
-        className: "w-[80px] max-w-[80px] overflow-hidden",
+        header: "Negócio",
+        className: "w-[148px] min-w-[132px] max-w-[180px] overflow-hidden",
         render: (row) => {
           const stage = row.dealId ? stageByDealId.get(row.dealId) : null
           const view = leadPipelinePresentation(row, stage)
           const PipelineIcon = view.converted ? CircleCheck : CircleDashed
           return (
-            <div className="flex flex-col gap-0.5">
+            <div
+              className="flex flex-col gap-1.5"
+              onClick={(event) => event.stopPropagation()}
+            >
               <span
                 className={cn(
                   "inline-flex min-w-0 max-w-full items-center gap-1.5 text-sm font-medium",
-                  view.converted ? "text-success" : "text-destructive",
+                  view.converted
+                    ? "text-[var(--crm-pill-success-fg)]"
+                    : "text-[var(--crm-pill-danger-fg)]",
                 )}
                 title={view.statusLabel}
               >
@@ -903,24 +938,12 @@ export function LeadsPage() {
               </span>
               {view.stageLabel ? (
                 <span
-                  className="block min-w-0 truncate pl-5 text-[11px] text-muted-foreground"
+                  className="block min-w-0 truncate pl-5 text-[11px] text-[var(--commercial-muted)]"
                   title={view.stageLabel}
                 >
                   {view.stageLabel}
                 </span>
               ) : null}
-            </div>
-          )
-        },
-      },
-      {
-        key: "pipelineAction",
-        header: "Ação",
-        className: "w-[136px] max-w-[136px] overflow-hidden",
-        render: (row) => {
-          const view = leadPipelinePresentation(row)
-          return (
-            <div onClick={(event) => event.stopPropagation()}>
               {view.showConvert && canConvertLeads ? (
                 <Button
                   type="button"
@@ -940,16 +963,13 @@ export function LeadsPage() {
                   variant="crmSecondary"
                   className={leadActionButtonClass}
                   title="Abrir negócio"
-                  onClick={() => router.push(`/crm/negocios?deal=${row.dealId}`)}
+                  onClick={() =>
+                    router.push(`/crm/negocios?deal=${row.dealId}`)
+                  }
                 >
                   <ExternalLink className="size-3.5 shrink-0" />
                   <span className="truncate">Abrir negócio</span>
                 </Button>
-              ) : null}
-              {view.converted && !view.showOpenDeal ? (
-                <span className="text-sm font-medium text-success">
-                  Negócio criado
-                </span>
               ) : null}
             </div>
           )
@@ -959,7 +979,7 @@ export function LeadsPage() {
         key: "nextAction",
         header: "Próxima ação",
         hideOnMobile: true,
-        className: "w-[135px] max-w-[135px] overflow-hidden whitespace-nowrap",
+        className: "w-[148px] min-w-[128px] max-w-[180px] overflow-hidden",
         render: (row) => {
           const when = formatLeadMoment(row.nextContactAt)
           const detail =
@@ -976,7 +996,7 @@ export function LeadsPage() {
             row.status !== "lost"
           if (!when && !detail) {
             return (
-              <span className="block truncate text-sm leading-5 whitespace-nowrap text-muted-foreground">
+              <span className="block text-sm leading-5 text-[var(--commercial-muted)]">
                 Sem próxima ação
               </span>
             )
@@ -995,13 +1015,17 @@ export function LeadsPage() {
                   <span
                     className={cn(
                       "flex w-full min-w-0 items-center gap-1.5",
-                      overdue ? "text-destructive" : "text-foreground",
+                      overdue
+                        ? "text-[var(--crm-pill-danger-fg)]"
+                        : "text-[var(--commercial-ink)]",
                     )}
                   >
                     <Clock
                       className={cn(
                         "size-3.5 shrink-0",
-                        overdue ? "text-destructive" : "text-warning-foreground",
+                        overdue
+                          ? "text-[var(--crm-pill-danger-fg)]"
+                          : "text-[var(--crm-pill-warn-fg)]",
                       )}
                     />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium leading-5">
@@ -1009,7 +1033,7 @@ export function LeadsPage() {
                     </span>
                   </span>
                   {detail ? (
-                    <span className="mt-0.5 block min-w-0 truncate pl-5 text-[11px] leading-4 whitespace-nowrap text-muted-foreground">
+                    <span className="mt-0.5 block min-w-0 truncate pl-5 text-[11px] leading-4 text-[var(--commercial-muted)]">
                       {detail}
                     </span>
                   ) : null}
@@ -1025,88 +1049,15 @@ export function LeadsPage() {
       {
         key: "quick",
         header: "Ações",
-        className: "w-[192px] max-w-[192px] px-2! whitespace-nowrap",
+        className: "w-[112px] min-w-[104px] max-w-[128px] px-2! whitespace-nowrap",
         render: (row) => {
-          const tel = leadTelHref(row.phone)
           const wa = leadWhatsAppHref(row.phone)
-          const menu: Array<{
-            key: string
-            label: string
-            icon?: ReactNode
-            permission?: Permission
-            hidden?: boolean
-            disabled?: boolean
-            destructive?: boolean
-            onSelect: () => void
-          }> = [
-            {
-              key: "open-deal",
-              label: "Abrir negócio",
-              icon: <ExternalLink className="size-3.5" />,
-              permission: "crm:view",
-              disabled: !row.dealId,
-              onSelect: () => {
-                if (row.dealId) router.push(`/crm/negocios?deal=${row.dealId}`)
-              },
-            },
-            {
-              key: "questionnaire",
-              label: "Preencher questionário",
-              permission: "questionnaires:manage",
-              onSelect: () => setQuestionnaireLead(row),
-            },
-            {
-              key: "convert",
-              label: "Converter em negócio",
-              icon: <Briefcase className="size-3.5" />,
-              permission: "leads:manage",
-              disabled: row.status === "converted" || convertLead.isPending,
-              onSelect: () => openConvertDialog(row),
-            },
-            {
-              key: "edit",
-              label: "Editar lead",
-              icon: <Pencil className="size-3.5" />,
-              permission: "leads:manage",
-              onSelect: () => openLeadDialog(row),
-            },
-            {
-              key: "delete",
-              label: "Excluir lead",
-              icon: <Trash2 className="size-3.5" />,
-              permission: "leads:manage",
-              destructive: true,
-              hidden: isLeadConverted(row),
-              disabled: deleteLead.isPending,
-              onSelect: () => {
-                if (isLeadConverted(row)) return
-                if (window.confirm(`Excluir lead ${row.name}?`)) {
-                  deleteLead.mutate(row.id)
-                }
-              },
-            },
-          ]
-          const visibleMenu = menu.filter(
-            (action) =>
-              !action.hidden &&
-              (!action.permission || hasPermission(session, action.permission)),
-          )
           return (
             <TooltipProvider delay={400}>
               <div
-                className="inline-flex w-max max-w-full flex-nowrap items-center gap-1"
+                className="inline-flex w-max max-w-full flex-nowrap items-center gap-0.5"
                 onClick={(event) => event.stopPropagation()}
               >
-                <LeadIconButton
-                  label="Ligar"
-                  tone="phone"
-                  disabled={!tel}
-                  onClick={() => {
-                    if (tel) window.open(tel, "_self")
-                  }}
-                >
-                  <Phone className="size-3.5" />
-                </LeadIconButton>
                 <LeadIconButton
                   label="WhatsApp"
                   tone="whatsapp"
@@ -1118,40 +1069,42 @@ export function LeadsPage() {
                   <WhatsAppIcon className="size-3.5" />
                 </LeadIconButton>
                 <LeadIconButton
-                  label="Agendar"
-                  tone="schedule"
-                  onClick={() =>
-                    setActivityIntent({ lead: row, mode: "schedule" })
-                  }
+                  label="Abrir"
+                  tone="view"
+                  onClick={() => openLeadDetails(row)}
                 >
-                  <CalendarClock className="size-3.5" />
-                </LeadIconButton>
-                <LeadIconButton label="Abrir" tone="view" onClick={() => openLeadDetails(row)}>
                   <Eye className="size-3.5" />
                 </LeadIconButton>
-                {visibleMenu.length > 0 ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      aria-label="Mais ações"
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <MoreHorizontal className="size-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {visibleMenu.map((action) => (
-                        <DropdownMenuItem
-                          key={action.key}
-                          variant={action.destructive ? "destructive" : "default"}
-                          disabled={action.disabled}
-                          onClick={action.onSelect}
-                        >
-                          {action.icon}
-                          {action.label}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label="Mais ações"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-[var(--commercial-muted)] hover:bg-[var(--commercial-hover)] hover:text-[var(--commercial-ink)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </DropdownMenuTrigger>
+                  <LeadActionMenuContent
+                    lead={row}
+                    handlers={{
+                      session,
+                      convertPending: convertLead.isPending,
+                      deletePending: deleteLead.isPending,
+                      onSchedule: (lead) =>
+                        setActivityIntent({ lead, mode: "schedule" }),
+                      onConvert: openConvertDialog,
+                      onEdit: openLeadDialog,
+                      onDelete: (lead) => {
+                        if (isLeadConverted(lead)) return
+                        if (window.confirm(`Excluir lead ${lead.name}?`)) {
+                          deleteLead.mutate(lead.id)
+                        }
+                      },
+                      onQuestionnaire: setQuestionnaireLead,
+                      onShareQuestionnaire: setShareQuestionnaireLead,
+                      onOpenDeal: (dealId) =>
+                        router.push(`/crm/negocios?deal=${dealId}`),
+                    }}
+                  />
+                </DropdownMenu>
               </div>
             </TooltipProvider>
           )
@@ -1173,7 +1126,12 @@ export function LeadsPage() {
   )
 
   return (
-    <PageContainer className="max-w-none min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4! pt-4! pb-8!">
+    <PageContainer
+      className={cn(
+        commercialPageClass,
+        "max-w-none min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4! pt-4! pb-8!",
+      )}
+    >
       <ContentContainer
         variant={dsContentLayoutVariant.leads}
         className="max-w-none"
@@ -1248,9 +1206,9 @@ export function LeadsPage() {
               onRender={bug010LeadCreateProfiler("cards")}
             >
               <LeadCaptureMetricsGrid
-                metrics={captureMetrics.metrics}
-                loading={captureMetrics.isLoading}
-                unavailable={captureMetrics.isError}
+                metrics={listAlignedMetrics}
+                loading={indicatorsQuery.isLoading && !indicatorsQuery.data}
+                unavailable={indicatorsQuery.isError && !indicatorsQuery.data}
                 activeStatus={status}
                 onStatusSelect={(next) =>
                   setStatus((current) => (current === next ? "all" : next))
@@ -1261,21 +1219,21 @@ export function LeadsPage() {
 
           <OperationalWorkspace className="overflow-visible">
             <OperationalWorkspaceToolbar dense>
-            <div className="rounded-xl border border-[#D6CFC4] bg-white p-3! text-[#10294B] shadow-[0_1px_2px_rgb(16_41_75/0.04)] [&_label>span]:text-[#5C6578]">
-            <FilterBar className="items-end">
+            <div className={crmFilterCardClass}>
+            <FilterBar className="items-end gap-2 sm:gap-[var(--if-layout-control-gap)]">
               <FilterSearch
                 label="Buscar leads"
                 placeholder="Nome, telefone, e-mail, origem…"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                containerClassName="w-full min-w-[14rem] max-w-full basis-full sm:w-auto sm:min-w-[16.25rem] sm:max-w-[18rem] sm:basis-[16rem] sm:flex-1"
+                containerClassName="w-full min-w-0 max-w-full basis-full sm:min-w-[14rem] sm:max-w-[20rem] sm:basis-[16rem] sm:flex-1"
                 className={cn(crmFilterFieldClass, "pl-10! pr-3!")}
               />
               <FilterSelect
                 showLabel
                 label="Status"
                 value={status}
-                className={cn(crmFilterFieldClass, "min-w-[7.5rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[7.5rem]")}
                 onChange={(event) =>
                   setStatus(event.target.value as LeadStatus | "all")
                 }
@@ -1291,7 +1249,7 @@ export function LeadsPage() {
                 showLabel
                 label="Responsável"
                 value={mineOnly ? "mine" : "all"}
-                className={cn(crmFilterFieldClass, "min-w-[7.5rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[7.5rem]")}
                 onChange={(event) =>
                   setMineOnly(event.target.value === "mine")
                 }
@@ -1306,13 +1264,13 @@ export function LeadsPage() {
                 value={source}
                 onChange={(event) => setSource(event.target.value)}
                 placeholder="Todas"
-                className={cn(crmFilterFieldClass, "min-w-[7.5rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[7.5rem]")}
               />
               <FilterSelect
                 showLabel
                 label="Tipo de Seguro"
                 value={interestCategory}
-                className={cn(crmFilterFieldClass, "min-w-[8.5rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[8.5rem]")}
                 onChange={(event) =>
                   setInterestCategory(
                     event.target.value as InterestCategory | "all",
@@ -1330,7 +1288,7 @@ export function LeadsPage() {
                 showLabel
                 label="Período"
                 value={period}
-                className={cn(crmFilterFieldClass, "min-w-[7rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[7rem]")}
                 onChange={(event) =>
                   setPeriod(event.target.value as "all" | "7" | "30" | "90")
                 }
@@ -1349,7 +1307,7 @@ export function LeadsPage() {
                 showLabel
                 label="Ordenar"
                 value={sort}
-                className={cn(crmFilterFieldClass, "min-w-[8.5rem]")}
+                className={cn(crmFilterFieldClass, "w-full min-w-0 sm:w-auto sm:min-w-[8.5rem]")}
                 onChange={(event) =>
                   setSort(event.target.value as LeadListSort)
                 }
@@ -1363,7 +1321,7 @@ export function LeadsPage() {
               <Button
                 type="button"
                 variant="crmSecondary"
-                className="self-end"
+                className="w-full self-end sm:w-auto"
                 disabled={activeFilterCount === 0}
                 onClick={() => {
                   setSearchInput("")
@@ -1399,12 +1357,39 @@ export function LeadsPage() {
             </OperationalWorkspaceToolbar>
 
             <OperationalWorkspaceMain className="overflow-visible">
+            <LeadListMobile
+              leads={visibleLeads}
+              loading={leadsQuery.isLoading}
+              handlers={{
+                session,
+                canConvertLeads,
+                canViewDeals,
+                convertPending: convertLead.isPending,
+                deletePending: deleteLead.isPending,
+                onOpen: openLeadDetails,
+                onSchedule: (lead) =>
+                  setActivityIntent({ lead, mode: "schedule" }),
+                onConvert: openConvertDialog,
+                onEdit: openLeadDialog,
+                onDelete: (lead) => {
+                  if (isLeadConverted(lead)) return
+                  if (window.confirm(`Excluir lead ${lead.name}?`)) {
+                    deleteLead.mutate(lead.id)
+                  }
+                },
+                onQuestionnaire: setQuestionnaireLead,
+                onShareQuestionnaire: setShareQuestionnaireLead,
+                onOpenDeal: (dealId) =>
+                  router.push(`/crm/negocios?deal=${dealId}`),
+              }}
+            />
+            <div className={cn("hidden md:block", commercialTableWrapClass)}>
             <DataTable
               density="default"
-              className="w-full"
-              cellClassName="px-2! py-2.5! align-middle whitespace-normal"
-              headerCellClassName="px-2! py-2.5! whitespace-normal"
-              tableClassName="w-full table-fixed min-w-[1135px]"
+              className="w-full border-0 shadow-none"
+              cellClassName="px-3! py-3! align-middle whitespace-normal"
+              headerCellClassName="px-3! py-2.5! whitespace-normal text-[var(--commercial-muted)]"
+              tableClassName="w-full min-w-[1080px] table-fixed"
               data={visibleLeads}
               columns={columns}
               getRowId={(row) => row.id}
@@ -1458,6 +1443,36 @@ export function LeadsPage() {
                 pageSizeLabel: `${PAGE_SIZE} por página`,
               }}
             />
+            </div>
+            {visibleLeads.length > 0 ? (
+              <div className="mt-3! flex items-center justify-between gap-2 md:hidden">
+                <Button
+                  type="button"
+                  variant="crmSecondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                >
+                  Anterior
+                </Button>
+                <span className="text-xs text-[var(--commercial-muted)]">
+                  Página {meta?.page ?? page} de {meta?.totalPages ?? 1}
+                </span>
+                <Button
+                  type="button"
+                  variant="crmSecondary"
+                  size="sm"
+                  disabled={(meta?.page ?? page) >= (meta?.totalPages ?? 1)}
+                  onClick={() =>
+                    setPage((current) =>
+                      Math.min(meta?.totalPages ?? current, current + 1),
+                    )
+                  }
+                >
+                  Próxima
+                </Button>
+              </div>
+            ) : null}
             </OperationalWorkspaceMain>
           </OperationalWorkspace>
 
@@ -1769,6 +1784,10 @@ export function LeadsPage() {
               closeLeadDetails()
               setSelectedSubmissionId(submissionId)
             }}
+            onShareIntelligentQuestionnaire={(lead) => {
+              closeLeadDetails()
+              setShareQuestionnaireLead(lead)
+            }}
           />
           <ConvertLeadDialog
             key={convertTarget?.id ?? "convert-closed"}
@@ -1818,6 +1837,16 @@ export function LeadsPage() {
             lead={questionnaireLead}
             onOpenChange={(open) => {
               if (!open) setQuestionnaireLead(null)
+            }}
+          />
+
+          <IntelligentQuestionnaireShareDialog
+            open={canManageQuestionnaires && Boolean(shareQuestionnaireLead)}
+            context="leads"
+            canManage={canManageQuestionnaires}
+            lockedLead={shareQuestionnaireLead}
+            onOpenChange={(open) => {
+              if (!open) setShareQuestionnaireLead(null)
             }}
           />
 

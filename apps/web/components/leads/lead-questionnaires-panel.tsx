@@ -1,12 +1,16 @@
 "use client"
 
 import { useState } from "react"
-import { ClipboardList } from "lucide-react"
+import { ClipboardList, Share2 } from "lucide-react"
 
 import { usePermission } from "@/components/auth/session-provider"
+import { StatusPill } from "@/components/crm/primitives"
 import { Button } from "@/components/ui/button"
 import { QuestionnaireShareDialog } from "@/components/questionnaires/questionnaire-share-dialog"
-import { questionnaireStatusLabels } from "@/components/questionnaires/questionnaire-submission-constants"
+import {
+  questionnaireStatusLabels,
+  questionnaireStatusTone,
+} from "@/components/questionnaires/questionnaire-submission-constants"
 import { getErrorMessage } from "@/lib/data-access"
 import { useLeadQuestionnaireSubmissions } from "@/lib/data-access/modules/questionnaires"
 import type { QuestionnaireSubmission } from "@/lib/data-access/modules/questionnaires"
@@ -23,20 +27,8 @@ type LeadQuestionnairesPanelProps = {
   onStart?: () => void
   onContinue?: (submission: QuestionnaireSubmission) => void
   onView?: (submissionId: string) => void
-}
-
-const STATUS_TONE: Record<string, string> = {
-  draft:
-    "border-[var(--avila-gold-600)]/45 bg-[var(--avila-gold-600)]/14 text-[var(--avila-navy-900)]",
-  in_progress: "border-info/30 bg-info/12 text-info",
-  pending_client:
-    "border-[var(--avila-gold-600)]/45 bg-white text-[var(--avila-navy-900)]",
-  submitted: "border-info/30 bg-info/12 text-info",
-  reviewed: "border-success/30 bg-success/15 text-success",
-  completed: "border-success/30 bg-success/15 text-success",
-  expired: "border-border bg-white text-muted-foreground",
-  cancelled: "border-border bg-white text-muted-foreground",
-  archived: "border-border bg-white text-muted-foreground",
+  /** Abre o compartilhamento inteligente E11 (novo link). */
+  onShareNew?: () => void
 }
 
 function submissionMeta(submission: QuestionnaireSubmission) {
@@ -72,6 +64,7 @@ export function LeadQuestionnairesPanel({
   onStart,
   onContinue,
   onView,
+  onShareNew,
 }: LeadQuestionnairesPanelProps) {
   const canView = usePermission("questionnaires:view")
   const canFill = usePermission("questionnaires:manage")
@@ -85,7 +78,7 @@ export function LeadQuestionnairesPanel({
 
   if (!canView) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-[var(--commercial-muted)]">
         Você não tem permissão para consultar os questionários deste lead.
       </p>
     )
@@ -93,7 +86,9 @@ export function LeadQuestionnairesPanel({
 
   if (query.isLoading) {
     return (
-      <p className="text-sm text-muted-foreground">Carregando questionários…</p>
+      <p className="text-sm text-[var(--commercial-muted)]">
+        Carregando questionários…
+      </p>
     )
   }
 
@@ -109,7 +104,7 @@ export function LeadQuestionnairesPanel({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="crmSecondary"
           onClick={() => query.refetch()}
         >
           Tentar novamente
@@ -122,23 +117,39 @@ export function LeadQuestionnairesPanel({
   const total = query.data?.meta.total ?? submissions.length
 
   return (
-    <div className="flex flex-col gap-2.5">
-      {canFill && onStart ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-full justify-start gap-2 sm:w-fit"
-          onClick={onStart}
-        >
-          <ClipboardList className="size-3.5" />
-          Novo questionário
-        </Button>
+    <div className="flex flex-col gap-3">
+      {canFill ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {onStart ? (
+            <Button
+              type="button"
+              variant="crmPrimary"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={onStart}
+            >
+              <ClipboardList className="size-3.5" />
+              Preencher internamente
+            </Button>
+          ) : null}
+          {onShareNew ? (
+            <Button
+              type="button"
+              variant="crmSecondary"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={onShareNew}
+            >
+              <Share2 className="size-3.5" />
+              Compartilhar link
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       {submissions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nenhum questionário associado a este lead.
+        <p className="text-sm text-[var(--commercial-muted)]">
+          Nenhuma resposta associada a este lead.
         </p>
       ) : (
         submissions.map((submission) => {
@@ -147,19 +158,20 @@ export function LeadQuestionnairesPanel({
           return (
             <article
               key={submission.id}
-              className="rounded-lg border border-border bg-[var(--avila-ivory)] px-3! py-2.5!"
+              className="rounded-xl border border-[var(--commercial-border)] bg-[var(--commercial-card)] px-3! py-2.5! shadow-[var(--commercial-shadow)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-[var(--avila-navy-900)]">
+                <p className="text-sm font-medium text-[var(--commercial-ink)]">
                   {submission.template?.name ?? "Questionário"}
                 </p>
-                <span
-                  className={`rounded-full border px-2! py-0.5! text-[11px] font-semibold ${STATUS_TONE[submission.status] ?? STATUS_TONE.archived}`}
+                <StatusPill
+                  tone={questionnaireStatusTone[submission.status] ?? "neutral"}
+                  size="sm"
                 >
                   {label}
-                </span>
+                </StatusPill>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-[var(--commercial-muted)]">
                 {submissionMeta(submission)}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -169,29 +181,29 @@ export function LeadQuestionnairesPanel({
                   <Button
                     type="button"
                     size="sm"
-                    variant="edit"
+                    variant="crmPrimary"
                     onClick={() => onContinue(submission)}
                   >
-                    Continuar
+                    Continuar preenchimento
                   </Button>
                 ) : null}
                 {onView && questionnaireCanReview(submission.status) ? (
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="crmSecondary"
                     onClick={() => onView(submission.id)}
                   >
-                    Ver respostas
+                    Consultar respostas
                   </Button>
                 ) : null}
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="crmSecondary"
                   onClick={() => setShareSubmission(submission)}
                 >
-                  Link do cliente
+                  Link desta submissão
                 </Button>
               </div>
             </article>
@@ -208,7 +220,7 @@ export function LeadQuestionnairesPanel({
       />
 
       {total > submissions.length ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-[var(--commercial-muted)]">
           Mostrando os {submissions.length} questionários mais recentes de{" "}
           {total}.
         </p>

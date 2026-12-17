@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,6 +19,7 @@ import {
   type QuestionnaireSubmission,
 } from "@/lib/data-access/modules/questionnaires"
 import { formatLeadDetailDate } from "@/lib/leads/lead-detail-view"
+import { buildQuestionnaireWhatsAppHref } from "@/lib/questionnaires/builder-share.util"
 import {
   currentQuestionnaireShare,
   questionnaireCanShare,
@@ -49,6 +51,14 @@ export function QuestionnaireShareDialog({
   const shares = sharesQuery.data ?? []
   const current = currentQuestionnaireShare(shares)
   const canIssue = Boolean(submission && questionnaireCanShare(submission.status) && canManage)
+  const whatsappHref = useMemo(() => {
+    if (!issuedUrl) return null
+    return buildQuestionnaireWhatsAppHref({
+      url: issuedUrl,
+      phone: submission?.lead?.phone,
+      templateName: submission?.template?.name,
+    })
+  }, [issuedUrl, submission?.lead?.phone, submission?.template?.name])
 
   function close(open: boolean) {
     if (!open) {
@@ -173,11 +183,24 @@ export function QuestionnaireShareDialog({
               className="w-full rounded-md border border-border bg-[var(--avila-ivory)] px-2 py-1.5 text-sm"
               aria-label="Link do questionário"
             />
-            <Button type="button" variant="outline" onClick={() => void copy()}>
-              {copied ? "Link copiado" : "Copiar link"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => void copy()}>
+                {copied ? "Link copiado" : "Copiar link"}
+              </Button>
+              {whatsappHref ? (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    window.open(whatsappHref, "_blank", "noopener,noreferrer")
+                  }}
+                >
+                  <WhatsAppIcon className="size-3.5" />
+                  WhatsApp
+                </Button>
+              ) : null}
+            </div>
             <p className="text-xs text-muted-foreground">
-              O envio automático por WhatsApp ou e-mail fica para uma próxima etapa. Copie o link e envie pelo canal que preferir.
+              Copie o link ou abra o WhatsApp com a mensagem pronta. O envio automático pela API permanece fora deste fluxo.
             </p>
           </div>
         ) : null}

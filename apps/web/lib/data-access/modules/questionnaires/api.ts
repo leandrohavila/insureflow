@@ -23,6 +23,8 @@ import type {
   UpdateQuestionnaireTemplateInput,
   QuestionnaireShare,
   QuestionnaireTemplateSuggestion,
+  QuestionnaireTemplateVersion,
+  RestoreQuestionnaireTemplateVersionResult,
 } from "./types";
 
 const QUESTIONNAIRE_TEMPLATES_PATH = "/api/questionnaires/templates";
@@ -114,6 +116,36 @@ export async function deleteQuestionnaireTemplate(id: string) {
     | { deleted: true; id: string }
     | { deleted: false; archived: true; template: BackendQuestionnaireTemplate }
   >(`${QUESTIONNAIRE_TEMPLATES_PATH}/${id}`);
+}
+
+export async function fetchQuestionnaireTemplateVersions(templateId: string) {
+  return apiClient.get<QuestionnaireTemplateVersion[]>(
+    `${QUESTIONNAIRE_TEMPLATES_PATH}/${templateId}/versions`,
+  );
+}
+
+export async function publishQuestionnaireTemplateVersion(templateId: string) {
+  return apiClient.post<QuestionnaireTemplateVersion>(
+    `${QUESTIONNAIRE_TEMPLATES_PATH}/${templateId}/versions`,
+    {},
+  );
+}
+
+export async function restoreQuestionnaireTemplateVersion(
+  templateId: string,
+  versionId: string,
+) {
+  const result =
+    await apiClient.post<RestoreQuestionnaireTemplateVersionResult>(
+      `${QUESTIONNAIRE_TEMPLATES_PATH}/${templateId}/versions/${versionId}/restore`,
+      {},
+    );
+  return {
+    ...result,
+    template: normalizeQuestionnaireTemplate(
+      result.template as unknown as BackendQuestionnaireTemplate,
+    ),
+  };
 }
 
 export async function createQuestionnaireField(

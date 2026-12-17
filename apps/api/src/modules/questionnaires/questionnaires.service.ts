@@ -61,6 +61,12 @@ import {
   normalizePublicQuestionnaireToken,
   toPublicQuestionnairePayload,
 } from './public-questionnaire.util';
+import {
+  extractPublicLeadIdentity,
+  hasUsablePublicLeadIdentity,
+  mapQuestionnaireOriginToLeadSource,
+  resolvePublicLeadDisplayName,
+} from './public-lead-capture.util';
 import type {
   CreateQuestionnaireFieldDto,
   CreateQuestionnaireShareDto,
@@ -74,6 +80,7 @@ import type {
   UpdateQuestionnaireSubmissionDto,
   UpdateQuestionnaireTemplateDto,
 } from './dto/questionnaire.dto';
+import { QUESTIONNAIRE_FIELD_TYPES } from './dto/questionnaire.dto';
 
 const templateInclude = {
   fields: { orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] },
@@ -101,6 +108,7 @@ const submissionInclude = {
     select: {
       id: true,
       name: true,
+      phone: true,
       assignedTo: true,
     },
   },
@@ -1026,8 +1034,153 @@ export class QuestionnairesService {
         publishedAt: true,
         publishedById: true,
         createdAt: true,
+        publishedBy: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
       },
     });
+  }
+
+  /**
+   * Restauração segura: publica o estado atual (preserva histórico),
+   * reaplica o snapshot escolhido nos campos editáveis e publica nova versão.
+   * Versões antigas permanecem imutáveis.
+   */
+  async restoreTemplateVersion(
+    tenantId: string,
+    templateId: string,
+    versionId: string,
+    restoredById?: string,
+  ) {
+    await this.ensureTemplateBelongsToTenant(tenantId, templateId);
+    const source = await this.prisma.questionnaireTemplateVersion.findFirst({
+      where: { id: versionId, tenantId, templateId },
+      select: {
+        id: true,
+        versionNumber: true,
+        definition: true,
+      },
+    });
+    if (!source) {
+      throw new NotFoundException('Versão do questionário não encontrada');
+    }
+    const definition = readVersionDefinition(source.definition);
+    if (!definition || definition.fields.length === 0) {
+      throw new BadRequestException(
+        'Esta versão não possui um snapshot restaurável',
+      );
+    }
+
+    const current = await this.getTemplateForSubmission(tenantId, templateId);
+    if (current.version === source.versionNumber) {
+      throw new BadRequestException('Esta já é a versão atual do questionário');
+    }
+
+    // 1) Congela o editor atual no histórico antes de sobrescrever.
+    await this.publishTemplateVersion(tenantId, templateId, restoredById);
+
+    const branch = this.resolveBranch(definition.branch, {
+      branch: definition.branch,
+      rules: definition.rules,
+    });
+    const previousSettings = this.isPlainObject(current.settings)
+      ? current.settings
+      : {};
+    const nextSettings = {
+      ...previousSettings,
+      ...(branch ? { branch, wizardBranch: branch } : {}),
+      ...(definition.catalogVersion !== undefined
+        ? { catalogVersion: definition.catalogVersion }
+        : {}),
+      ...(Array.isArray(definition.rules) ? { rules: definition.rules } : {}),
+      engineVersion: 2,
+    };
+
+    const fieldRows = definition.fields.map((field, index) => {
+      const type = this.normalizeRestoredFieldType(field.type);
+      const settings = this.isPlainObject(field.settings)
+        ? { ...field.settings }
+        : {};
+      if (field.sectionKey && typeof settings.section !== 'string') {
+        settings.section = field.sectionKey;
+      }
+      const options = this.normalizeFieldOptions(
+        type,
+        Array.isArray(field.options) ? (field.options as unknown[]) : undefined,
+      );
+      return {
+        tenantId,
+        templateId,
+        key: field.key,
+        label: field.label,
+        type,
+        required: field.required === true,
+        order: typeof field.order === 'number' ? field.order : index,
+        placeholder:
+          typeof field.placeholder === 'string' ? field.placeholder : null,
+        helpText: typeof field.helpText === 'string' ? field.helpText : null,
+        ...(options !== undefined
+          ? { options: this.toInputJson(options) }
+          : {}),
+        ...(field.validation !== undefined && field.validation !== null
+          ? { validation: this.toInputJson(field.validation) }
+          : {}),
+        settings: this.toInputJson(settings),
+      };
+    });
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.questionnaireField.deleteMany({
+        where: { tenantId, templateId },
+      });
+      if (fieldRows.length > 0) {
+        await tx.questionnaireField.createMany({ data: fieldRows });
+      }
+      await tx.questionnaireTemplate.update({
+        where: { id: templateId },
+        data: {
+          ...(branch ? { branch } : {}),
+          settings: this.toInputJson(nextSettings),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: restoredById,
+          action: 'questionnaire_template.version_restored',
+          resource: 'QuestionnaireTemplateVersion',
+          resourceId: source.id,
+          metadata: this.toInputJson({
+            templateId,
+            restoredFromVersionNumber: source.versionNumber,
+            restoredFromVersionId: source.id,
+            fieldCount: fieldRows.length,
+            branch,
+          }),
+          severity: 'info',
+        },
+      });
+    });
+
+    // 2) Nova versão imutável com o conteúdo restaurado.
+    const published = await this.publishTemplateVersion(
+      tenantId,
+      templateId,
+      restoredById,
+    );
+    const template = await this.findTemplate(tenantId, templateId);
+    return { template, restoredFrom: source, publishedVersion: published };
+  }
+
+  private normalizeRestoredFieldType(type: string): QuestionnaireFieldType {
+    if ((QUESTIONNAIRE_FIELD_TYPES as readonly string[]).includes(type)) {
+      return type as QuestionnaireFieldType;
+    }
+    return 'TEXT';
   }
 
   async createShare(
@@ -1215,6 +1368,23 @@ export class QuestionnairesService {
     const pinned = await this.pinnedPublicTemplate(resolved);
     this.validateSubmissionAnswers(pinned, answers, 'completed');
     const visibleAnswers = this.filterVisibleAnswers(pinned, answers);
+
+    const capture = await this.resolveLeadForPublicCapture({
+      tenantId: resolved.share.tenantId,
+      createdById: resolved.share.createdById,
+      submission: resolved.submission,
+      fields: pinned.fields.map((field) => ({
+        key: field.key,
+        label: field.label,
+        type: field.type,
+        settings: field.settings,
+      })),
+      answers: visibleAnswers,
+      templateBusinessUnitId: pinned.businessUnitId ?? null,
+    });
+
+    const boundLeadId = capture.leadId ?? resolved.submission.leadId ?? null;
+
     await this.prisma.questionnaireSubmission.update({
       where: { id: resolved.submission.id },
       data: {
@@ -1222,8 +1392,37 @@ export class QuestionnairesService {
         status: 'completed',
         mode: 'EXTERNAL',
         completedAt: new Date(),
+        ...(boundLeadId && !resolved.submission.leadId
+          ? { leadId: boundLeadId }
+          : {}),
+        ...(capture.businessUnitId && !resolved.submission.businessUnitId
+          ? { businessUnitId: capture.businessUnitId }
+          : {}),
       },
     });
+
+    if (boundLeadId) {
+      try {
+        await this.leads.touchLastContact(resolved.share.tenantId, boundLeadId);
+      } catch {
+        // Conclusão pública permanece mesmo se o toque de contato falhar.
+      }
+    }
+
+    if (capture.createdLead && boundLeadId && !capture.alreadyHadDeal) {
+      try {
+        // Conversão pelo contrato existente (estágio inicial `novo`).
+        // Sem actor HTTP: operação interna pós-captação pública.
+        await this.leads.convertLead(resolved.share.tenantId, boundLeadId, {
+          ...(capture.businessUnitId
+            ? { businessUnitId: capture.businessUnitId }
+            : {}),
+        });
+      } catch {
+        // Lead permanece vinculado; conversão pode ser feita depois no CRM.
+      }
+    }
+
     await this.prisma.auditLog.create({
       data: {
         tenantId: resolved.share.tenantId,
@@ -1235,11 +1434,13 @@ export class QuestionnairesService {
           submissionId: resolved.submission.id,
           shareId: resolved.share.id,
           status: 'completed',
+          leadId: boundLeadId,
+          leadCapture: capture.mode,
         }),
         severity: 'info',
       },
     });
-    if (resolved.share.createdById && resolved.submission.leadId) {
+    if (resolved.share.createdById && boundLeadId) {
       try {
         await this.activityEngine.publish({
           tenantId: resolved.share.tenantId,
@@ -1247,10 +1448,11 @@ export class QuestionnairesService {
           operationalEventKind: 'questionnaire_completed',
           subject: `Questionário concluído pelo cliente — ${resolved.submission.template.name}`,
           description: 'O cliente enviou as respostas pelo link.',
-          leadId: resolved.submission.leadId,
+          leadId: boundLeadId,
           metadata: {
             submissionId: resolved.submission.id,
             status: 'completed',
+            leadCapture: capture.mode,
           },
         });
       } catch {
@@ -2040,6 +2242,175 @@ export class QuestionnairesService {
     }
   }
 
+  private async resolveCaptureBusinessUnitId(input: {
+    tenantId: string;
+    submissionBusinessUnitId: string | null;
+    templateBusinessUnitId: string | null;
+    createdById: string | null;
+  }) {
+    if (input.submissionBusinessUnitId) return input.submissionBusinessUnitId;
+    if (input.templateBusinessUnitId) return input.templateBusinessUnitId;
+    if (input.createdById) {
+      const membership = await this.prisma.userBusinessUnit.findFirst({
+        where: {
+          userId: input.createdById,
+          businessUnit: { tenantId: input.tenantId, isActive: true },
+        },
+        select: { businessUnitId: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (membership?.businessUnitId) return membership.businessUnitId;
+    }
+    const fallback = await this.prisma.businessUnit.findFirst({
+      where: { tenantId: input.tenantId, isActive: true },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return fallback?.id ?? null;
+  }
+
+  /**
+   * Captação E6: se a submission pública não tem Lead, cria ou reutiliza
+   * via findDuplicates (documento) / e-mail / telefone — sem sobrescrever
+   * cadastros existentes. Bind ocorre no mesmo update do complete.
+   */
+  private async resolveLeadForPublicCapture(input: {
+    tenantId: string;
+    createdById: string | null;
+    submission: {
+      leadId: string | null;
+      origin?: string | null;
+      businessUnitId?: string | null;
+      dealId?: string | null;
+    };
+    fields: Array<{
+      key: string;
+      label: string | null;
+      type: string;
+      settings: unknown;
+    }>;
+    answers: Record<string, unknown>;
+    templateBusinessUnitId: string | null;
+  }): Promise<{
+    leadId: string | null;
+    businessUnitId: string | null;
+    createdLead: boolean;
+    alreadyHadDeal: boolean;
+    mode: 'existing_submission' | 'matched' | 'created' | 'skipped';
+  }> {
+    if (input.submission.leadId) {
+      return {
+        leadId: input.submission.leadId,
+        businessUnitId: input.submission.businessUnitId ?? null,
+        createdLead: false,
+        alreadyHadDeal: Boolean(input.submission.dealId),
+        mode: 'existing_submission',
+      };
+    }
+
+    const identity = extractPublicLeadIdentity(input.fields, input.answers);
+    if (!hasUsablePublicLeadIdentity(identity)) {
+      return {
+        leadId: null,
+        businessUnitId: null,
+        createdLead: false,
+        alreadyHadDeal: false,
+        mode: 'skipped',
+      };
+    }
+
+    const source = mapQuestionnaireOriginToLeadSource(input.submission.origin);
+    const businessUnitId = await this.resolveCaptureBusinessUnitId({
+      tenantId: input.tenantId,
+      submissionBusinessUnitId: input.submission.businessUnitId ?? null,
+      templateBusinessUnitId: input.templateBusinessUnitId,
+      createdById: input.createdById,
+    });
+
+    let matchedId: string | null = null;
+    if (identity.document) {
+      const duplicates = await this.leads.findDuplicates(input.tenantId, {
+        document: identity.document,
+      });
+      matchedId = duplicates.data[0]?.id ?? null;
+    }
+    if (!matchedId && identity.email) {
+      const byEmail = await this.prisma.lead.findFirst({
+        where: {
+          tenantId: input.tenantId,
+          email: { equals: identity.email, mode: 'insensitive' },
+        },
+        orderBy: [{ lastContactAt: 'desc' }, { updatedAt: 'desc' }],
+        select: { id: true, dealId: true, businessUnitId: true },
+      });
+      matchedId = byEmail?.id ?? null;
+    }
+    if (!matchedId && identity.phone) {
+      const phoneDigits = identity.phone.replace(/\D/g, '');
+      if (phoneDigits.length >= 10) {
+        const byPhone = await this.prisma.lead.findFirst({
+          where: {
+            tenantId: input.tenantId,
+            phone: { contains: phoneDigits.slice(-8) },
+          },
+          orderBy: [{ lastContactAt: 'desc' }, { updatedAt: 'desc' }],
+          select: { id: true, dealId: true, businessUnitId: true },
+        });
+        matchedId = byPhone?.id ?? null;
+      }
+    }
+
+    if (matchedId) {
+      const existing = await this.prisma.lead.findFirst({
+        where: { id: matchedId, tenantId: input.tenantId },
+        select: { id: true, dealId: true, businessUnitId: true },
+      });
+      return {
+        leadId: existing?.id ?? matchedId,
+        businessUnitId: existing?.businessUnitId ?? businessUnitId,
+        createdLead: false,
+        alreadyHadDeal: Boolean(existing?.dealId),
+        mode: 'matched',
+      };
+    }
+
+    const actor = input.createdById
+      ? {
+          userId: input.createdById,
+          tenantId: input.tenantId,
+          roles: [] as string[],
+          permissions: [] as string[],
+        }
+      : undefined;
+
+    const created = await this.leads.createLead(
+      input.tenantId,
+      {
+        name: resolvePublicLeadDisplayName(identity),
+        email: identity.email,
+        phone: identity.phone,
+        document: identity.document,
+        documentType: identity.documentType,
+        source,
+        status: 'new',
+        ...(businessUnitId ? { businessUnitId } : {}),
+        notes: 'Captação automática via questionário público.',
+      },
+      actor,
+      {
+        idempotencyKey: `public-questionnaire:${input.tenantId}:${identity.document ?? identity.email ?? identity.phone ?? identity.name}`,
+      },
+    );
+
+    return {
+      leadId: created.id,
+      businessUnitId: created.businessUnitId ?? businessUnitId,
+      createdLead: true,
+      alreadyHadDeal: Boolean(created.dealId),
+      mode: 'created',
+    };
+  }
+
   private async resolvePublicShare(token: string) {
     const normalized = normalizePublicQuestionnaireToken(token);
     if (!normalized) {
@@ -2060,10 +2431,13 @@ export class QuestionnairesService {
             status: true,
             answers: true,
             branch: true,
+            origin: true,
             templateId: true,
             leadId: true,
+            dealId: true,
+            businessUnitId: true,
             startedAt: true,
-            template: { select: { name: true } },
+            template: { select: { name: true, businessUnitId: true } },
             templateVersion: {
               select: {
                 tenantId: true,

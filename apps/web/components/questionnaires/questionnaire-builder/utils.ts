@@ -21,6 +21,14 @@ export function formatDate(value: string) {
   return new Intl.DateTimeFormat("pt-BR").format(new Date(value))
 }
 
+export function formatDateTime(value: string) {
+  if (!value) return "Sem data"
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value))
+}
+
 export function getFieldSettings(
   field: Pick<QuestionnaireField, "settings">,
 ): FieldSettings {
@@ -217,6 +225,28 @@ export function moveFieldBetweenGroups(
   targetSection: string,
   overFieldId?: string,
 ) {
+  const sourceGroup = groups.find((group) =>
+    group.fields.some((field) => field.id === activeFieldId),
+  )
+  if (!sourceGroup) return groups
+
+  // Same-section reorder must use pre-remove indexes (arrayMove semantics).
+  if (
+    sourceGroup.section === targetSection &&
+    overFieldId &&
+    overFieldId !== activeFieldId
+  ) {
+    const reordered = reorderFieldsInGroup(
+      sourceGroup,
+      activeFieldId,
+      overFieldId,
+    )
+    if (reordered === sourceGroup) return groups
+    return groups.map((group) =>
+      group.section === sourceGroup.section ? reordered : group,
+    )
+  }
+
   const next = groups.map((group) => ({
     ...group,
     fields: [...group.fields],
@@ -259,4 +289,76 @@ export function duplicateSectionName(section: string, existing: string[]) {
   let index = 2
   while (existing.includes(`${section} (cópia ${index})`)) index += 1
   return `${section} (cópia ${index})`
+}
+
+export type CanvasDragResult =
+  | { kind: "sections"; groups: SectionGroup[] }
+  | { kind: "fields"; groups: SectionGroup[] }
+
+function parseCanvasSectionId(id: string) {
+  return id.replace(/^section:/, "")
+}
+
+function parseCanvasFieldId(id: string) {
+  return id.replace(/^field:/, "")
+}
+
+/** Pure drag-end resolver for the builder canvas (dnd-kit ids). */
+export function resolveCanvasDragEnd(
+  groups: SectionGroup[],
+  activeId: string,
+  overId: string,
+  allSections: string[] = groups.map((group) => group.section),
+): CanvasDragResult | null {
+  if (!activeId || !overId || activeId === overId) return null
+
+  if (activeId.startsWith("section:") && overId.startsWith("section:")) {
+    const next = reorderSectionGroups(
+      groups,
+      parseCanvasSectionId(activeId),
+      parseCanvasSectionId(overId),
+    )
+    if (next === groups) return null
+    return { kind: "sections", groups: next }
+  }
+
+  if (!activeId.startsWith("field:")) return null
+
+  const activeFieldId = parseCanvasFieldId(activeId)
+  let overFieldId = overId.startsWith("field:")
+    ? parseCanvasFieldId(overId)
+    : undefined
+  let targetSection = groups.find((group) =>
+    group.fields.some((field) => field.id === activeFieldId),
+  )?.section
+
+  if (overId.startsWith("section:")) {
+    targetSection = parseCanvasSectionId(overId)
+    overFieldId = undefined
+  } else if (overFieldId) {
+    targetSection = groups.find((group) =>
+      group.fields.some((field) => field.id === overFieldId),
+    )?.section
+  }
+
+  if (!targetSection) return null
+
+  const next = moveFieldBetweenGroups(
+    groups,
+    activeFieldId,
+    targetSection,
+    overFieldId,
+  ).filter(
+    (group) =>
+      group.fields.length > 0 || allSections.includes(group.section),
+  )
+
+  if (buildFlatFieldOrder(next).join("|") === buildFlatFieldOrder(groups).join("|")) {
+    const sameSections =
+      next.length === groups.length &&
+      next.every((group, index) => group.section === groups[index]?.section)
+    if (sameSections) return null
+  }
+
+  return { kind: "fields", groups: next }
 }

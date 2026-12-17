@@ -5,6 +5,13 @@
     --if-layout-reading-max: 1200px;
     --if-layout-reading-prose-max: 960px;
     --if-layout-modal-max: 960px;
+    /* E12.2 — presets Dialog/Sheet (sm | md | lg) */
+    --if-layout-modal-sm: 24rem; /* 384px */
+    --if-layout-modal-md: 32rem; /* 512px */
+    --if-layout-modal-lg: 42rem; /* 672px */
+    --if-layout-sheet-sm: 24rem;
+    --if-layout-sheet-md: 28rem;
+    --if-layout-sheet-lg: 36rem;
     --if-layout-embedded-max: 100%;
     --if-layout-page-x: var(--if-space-5);
     --if-layout-page-y: var(--if-space-6);

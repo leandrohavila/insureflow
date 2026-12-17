@@ -44,7 +44,7 @@ Relatório da sprint exclusiva de UX/UI do Builder de Questionários do InsureFl
    - **1024–1279px:** templates + builder; preview recolhível (painel fixo lateral)
    - **<1024px:** preview em `Sheet` (drawer)
 8. **Atalhos de teclado:** `Ctrl/Cmd+S` salvar (refetch), `Ctrl/Cmd+N` novo template, `Ctrl/Cmd+P` preview.
-9. **Importar template** — Botão presente no header; abre fluxo de novo template (importação por arquivo documentada como evolução futura).
+9. **Importar template** — Botão presente no header, **desabilitado** até existir contrato/API de importação (não inventar formato). Antes: abria indevidamente o diálogo de Novo template.
 
 ---
 

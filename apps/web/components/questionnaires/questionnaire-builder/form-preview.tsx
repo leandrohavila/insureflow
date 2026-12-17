@@ -84,24 +84,24 @@ const PreviewProgress = memo(function PreviewProgress({
   return (
     <div className="space-y-[var(--if-space-2)]">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-foreground">Progresso</span>
-        <span className="text-sm font-semibold tabular-nums text-primary">
+        <span className="text-xs font-medium text-[#10294B]">Progresso</span>
+        <span className="text-sm font-semibold tabular-nums text-[#C09048]">
           {percent}%
         </span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-white/[0.08]"
+        className="h-2 overflow-hidden rounded-full bg-[#EBE5DC]"
         role="progressbar"
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-primary/80 to-primary transition-[width] duration-300"
+          className="h-full rounded-full bg-[#C09048] transition-[width] duration-300"
           style={{ width: `${percent}%` }}
         />
       </div>
-      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+      <div className="flex items-center justify-between text-[10px] text-[#5C6578]">
         <span>
           Página {page + 1} de {total}
         </span>
@@ -211,10 +211,10 @@ function PreviewChromeButton({
             aria-pressed={pressed}
             onClick={onClick}
             className={cn(
-              "inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors",
-              "hover:bg-[#ebe5dc] hover:text-[var(--avila-navy-900)]",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              pressed && "bg-primary/15 text-primary",
+              "inline-flex size-8 items-center justify-center rounded-lg text-[#5C6578] transition-colors",
+              "hover:bg-[#EBE5DC] hover:text-[#10294B]",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C09048]",
+              pressed && "bg-[#F3EEE6] text-[#10294B]",
             )}
           />
         }
@@ -433,11 +433,18 @@ export const QuestionnaireFormPreview = memo(function QuestionnaireFormPreview({
       )}
       aria-label="Preview do formulário"
     >
-      <div className="shrink-0 space-y-[var(--if-space-3)] border-b border-white/[0.08] bg-white/[0.04] p-[var(--if-space-4)]">
-        <div className="flex flex-wrap items-center justify-between gap-[var(--if-space-2)]">
-          <div className="flex items-center gap-2">
-            <Eye className="size-4 text-primary" aria-hidden />
-            <p className="text-sm font-semibold tracking-[-0.02em]">Preview</p>
+      <div className="shrink-0 space-y-3 border-b border-[#D6CFC4] bg-[#FBF6EF] px-4! py-3!">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2">
+              <Eye className="size-4 text-[#C09048]" aria-hidden />
+              <p className="text-sm font-semibold tracking-tight text-[#10294B]">
+                Preview do cliente
+              </p>
+            </div>
+            {template?.name ? (
+              <p className="truncate text-xs text-[#5C6578]">{template.name}</p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-1">
             {onCollapse ? (
@@ -476,7 +483,7 @@ export const QuestionnaireFormPreview = memo(function QuestionnaireFormPreview({
               </PreviewChromeButton>
             ) : null}
             <div
-            className="flex items-center gap-0.5 rounded-lg border border-white/[0.10] bg-white/[0.05] p-0.5"
+            className="flex items-center gap-0.5 rounded-lg border border-[#D6CFC4] bg-white p-0.5"
             role="radiogroup"
             aria-label="Viewport do preview"
           >

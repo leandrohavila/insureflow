@@ -39,7 +39,7 @@ import type { FieldLibraryItem } from "./field-library"
 import { QuickAddMenu } from "./quick-add-menu"
 import type { SectionGroup } from "./types"
 import { useLatestCallback } from "./use-latest-callback"
-import { getQuestionKindLabel } from "./utils"
+import { getQuestionKindLabel, resolveCanvasDragEnd } from "./utils"
 
 type QuestionnaireBuilderCanvasProps = {
   sectionGroups: SectionGroup[]
@@ -77,10 +77,6 @@ function fieldId(field: QuestionnaireField) {
 
 function parseSectionId(id: string) {
   return id.replace(/^section:/, "")
-}
-
-function parseFieldId(id: string) {
-  return id.replace(/^field:/, "")
 }
 
 function sortableStyle(
@@ -573,93 +569,61 @@ export const QuestionnaireBuilderCanvas = memo(function QuestionnaireBuilderCanv
     }
   }, [activeDragId])
 
-  const handleDragStart = useCallback((event: DragStartEvent) => {
-    setActiveDragId(String(event.active.id))
-  }, [])
-
   const clearDrag = useCallback(() => {
     setActiveDragId(null)
+  }, [])
+
+  // Safety net: keyboard DnD / interrupted gestures can leave aria-live stuck
+  // on "Movendo..." if cancel never reaches dnd-kit handlers.
+  useEffect(() => {
+    if (!activeDragId) return
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault()
+        clearDrag()
+      }
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "hidden") clearDrag()
+    }
+
+    window.addEventListener("keydown", handleEscape, true)
+    window.addEventListener("blur", clearDrag)
+    document.addEventListener("visibilitychange", handleVisibility)
+    return () => {
+      window.removeEventListener("keydown", handleEscape, true)
+      window.removeEventListener("blur", clearDrag)
+      document.removeEventListener("visibilitychange", handleVisibility)
+    }
+  }, [activeDragId, clearDrag])
+
+  useEffect(() => () => clearDrag(), [clearDrag])
+
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    setActiveDragId(String(event.active.id))
   }, [])
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       setActiveDragId(null)
       const { active, over } = event
-      if (!over || active.id === over.id) return
+      if (!over) return
 
-      const activeId = String(active.id)
-      const overId = String(over.id)
+      const result = resolveCanvasDragEnd(
+        groups,
+        String(active.id),
+        String(over.id),
+        allSections,
+      )
+      if (!result) return
 
-      if (activeId.startsWith("section:") && overId.startsWith("section:")) {
-        const activeSection = parseSectionId(activeId)
-        const overSection = parseSectionId(overId)
-        const oldIndex = groups.findIndex((group) => group.section === activeSection)
-        const newIndex = groups.findIndex((group) => group.section === overSection)
-        if (oldIndex < 0 || newIndex < 0) return
-
-        const next = [...groups]
-        const [removed] = next.splice(oldIndex, 1)
-        next.splice(newIndex, 0, removed!)
-        reorderSections(next)
+      if (result.kind === "sections") {
+        reorderSections(result.groups)
         return
       }
-
-      if (activeId.startsWith("field:")) {
-        const activeFieldId = parseFieldId(activeId)
-        let overFieldId = overId.startsWith("field:") ? parseFieldId(overId) : null
-        let targetSection = groups.find((group) =>
-          group.fields.some((field) => field.id === activeFieldId),
-        )?.section
-
-        if (overId.startsWith("section:")) {
-          targetSection = parseSectionId(overId)
-          overFieldId = null
-        } else if (overFieldId) {
-          targetSection = groups.find((group) =>
-            group.fields.some((field) => field.id === overFieldId),
-          )?.section
-        }
-
-        if (!targetSection) return
-
-        const next = groups.map((group) => ({
-          ...group,
-          fields: [...group.fields],
-        }))
-
-        let movingField: QuestionnaireField | undefined
-        for (const group of next) {
-          const index = group.fields.findIndex((field) => field.id === activeFieldId)
-          if (index >= 0) {
-            movingField = group.fields.splice(index, 1)[0]
-            break
-          }
-        }
-        if (!movingField) return
-
-        const targetGroup = next.find((group) => group.section === targetSection)
-        if (!targetGroup) return
-
-        if (overFieldId) {
-          const insertIndex = targetGroup.fields.findIndex(
-            (field) => field.id === overFieldId,
-          )
-          targetGroup.fields.splice(
-            insertIndex >= 0 ? insertIndex : targetGroup.fields.length,
-            0,
-            movingField,
-          )
-        } else {
-          targetGroup.fields.push(movingField)
-        }
-
-        reorderFields(
-          next.filter(
-            (group) =>
-              group.fields.length > 0 || allSections.includes(group.section),
-          ),
-        )
-      }
+      reorderFields(result.groups)
     },
     [allSections, groups, reorderFields, reorderSections],
   )

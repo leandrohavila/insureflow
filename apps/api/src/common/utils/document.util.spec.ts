@@ -20,6 +20,10 @@ describe('document.util', () => {
     expect(normalizeCnpj(plain)).toBe(plain);
   });
 
+  it('rejeita CNPJ com dígito verificador inválido', () => {
+    expect(normalizeCnpj('11.222.333/0001-80')).toBeNull();
+  });
+
   it('normalizeDocument retorna dígitos para tipo válido', () => {
     const result = normalizeDocument('cpf', '111.444.777-35');
     expect(result?.document).toBe('11144477735');

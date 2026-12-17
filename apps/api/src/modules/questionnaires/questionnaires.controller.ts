@@ -250,6 +250,27 @@ export class QuestionnairesController {
     return this.questionnaires.listTemplateVersions(user.tenantId, id);
   }
 
+  @Post('templates/:id/versions/:versionId/restore')
+  @RequirePermissions('questionnaires:manage')
+  @ApiOperation({
+    summary:
+      'Restaurar snapshot de versão anterior sem apagar o histórico (cria novas versões)',
+  })
+  @ApiParam({ name: 'id', description: 'ID do template' })
+  @ApiParam({ name: 'versionId', description: 'ID da versão a restaurar' })
+  restoreTemplateVersion(
+    @CurrentUser() user: JwtAccessPayload,
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.questionnaires.restoreTemplateVersion(
+      user.tenantId,
+      id,
+      versionId,
+      user.sub,
+    );
+  }
+
   @Get('submissions')
   @RequirePermissions('questionnaires:view')
   @ApiOperation({ summary: 'Listar respostas de questionário do tenant' })

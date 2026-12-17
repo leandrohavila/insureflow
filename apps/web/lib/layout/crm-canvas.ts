@@ -2,10 +2,14 @@
  * Rotas cujo miolo do dashboard usa a superfície clara do CRM.
  * A navegação lateral é independente e vale para todo o shell.
  */
-const CRM_CANVAS_EXCLUSIONS = [
-  "/crm/follow-ups",
-  "/crm/renovacoes",
-  "/crm/renovacoes-carteira",
+const CRM_CANVAS_EXCLUSIONS = ["/crm/follow-ups"] as const
+
+/** Módulos comerciais top-level (fora de `/crm/*`) com canvas claro. */
+const COMMERCIAL_CANVAS_PREFIXES = [
+  "/cotacoes",
+  "/propostas",
+  "/apolices",
+  "/renovacoes",
 ] as const
 
 function matchesPrefix(path: string, prefix: string) {
@@ -20,7 +24,8 @@ export function isCrmCanvasPath(pathname: string) {
   if (
     matchesPrefix(path, "/leads") ||
     matchesPrefix(path, "/clientes") ||
-    matchesPrefix(path, "/questionarios")
+    matchesPrefix(path, "/questionarios") ||
+    COMMERCIAL_CANVAS_PREFIXES.some((prefix) => matchesPrefix(path, prefix))
   ) {
     return true
   }

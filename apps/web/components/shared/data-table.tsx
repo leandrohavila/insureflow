@@ -38,6 +38,8 @@ export type DataTableColumn<T> = {
   className?: string
   headerClassName?: string
   hideOnMobile?: boolean
+  /** Esconde a coluna abaixo de `lg` (tablet), sem alterar o desktop. */
+  hideBelowLg?: boolean
   /** Congela a coluna à esquerda no scroll horizontal. */
   sticky?: "left"
   render: (row: T, index: number) => React.ReactNode
@@ -241,7 +243,9 @@ export function DataTable<T>({
                         ? "h-8 text-[11px] font-semibold tracking-wide text-foreground/70 uppercase"
                         : "h-11 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
                       headerCellClassName,
-                      column.hideOnMobile && "hidden md:table-cell",
+                      column.hideBelowLg
+                        ? "hidden lg:table-cell"
+                        : column.hideOnMobile && "hidden md:table-cell",
                       column.headerClassName,
                       column.className,
                       column.sticky === "left" &&
@@ -310,7 +314,9 @@ export function DataTable<T>({
                         className={cn(
                           compact ? "py-1.5" : "py-3.5",
                           cellClassName,
-                          column.hideOnMobile && "hidden md:table-cell",
+                          column.hideBelowLg
+                            ? "hidden lg:table-cell"
+                            : column.hideOnMobile && "hidden md:table-cell",
                           column.className,
                           column.sticky === "left" &&
                             "sticky left-0 z-[1] bg-card/95 backdrop-blur-sm shadow-[1px_0_0_0_rgba(255,255,255,0.06)]",

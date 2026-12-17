@@ -55,7 +55,11 @@ export function computeLeadCaptureMetrics(input: {
   insuranceCounts?: Partial<LeadCaptureCounts> | null
   realEstateCounts?: Partial<LeadCaptureCounts> | null
 }): LeadCaptureMetrics {
-  const total = input.insurance + input.realEstate || input.total
+  const unitTotal = input.insurance + input.realEstate
+  // Quando `counts` vem da mesma agregação da listagem, prioriza `total` da API.
+  const total = input.counts
+    ? input.total || unitTotal
+    : unitTotal || input.total
   const novos = sumCount(
     "new",
     input.insuranceCounts,

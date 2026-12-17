@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react"
 
+import { commercialLightSurfaceStyle } from "@/components/crm/commercial-light-shell"
 import {
   Sheet,
   SheetContent,
@@ -239,31 +240,12 @@ function EntitySheetShellRoot({
           "border-l",
           WIDTH_CLASSES[width],
           surface === "light" &&
-            "crm-light-sheet text-[#10294B] [color-scheme:light] [&_.glass-panel]:border-[#E4DDD2] [&_.glass-panel]:bg-white [&_[data-slot=glass-card]]:border-[#E4DDD2] [&_[data-slot=glass-card]]:bg-[#FFFCFA]",
+            "crm-light-sheet text-[var(--commercial-ink)] [color-scheme:light] [&_.glass-panel]:border-[var(--accent)] [&_.glass-panel]:bg-[var(--commercial-card)] [&_[data-slot=glass-card]]:border-[var(--accent)] [&_[data-slot=glass-card]]:bg-[var(--avila-paper)]",
           className,
         )}
         style={
           (surface === "light"
-            ? {
-                backgroundColor: "#F6F1E8",
-                borderColor: "#E4DDD2",
-                color: "#10294B",
-                "--background": "#F6F1E8",
-                "--foreground": "#10294B",
-                "--card": "#FFFCFA",
-                "--card-foreground": "#10294B",
-                "--popover": "#FFFCFA",
-                "--popover-foreground": "#10294B",
-                "--muted-foreground": "#5C6578",
-                "--border": "#D6CFC4",
-                "--input": "#D6CFC4",
-                "--primary": "#10294B",
-                "--primary-foreground": "#FFFCFA",
-                "--ring": "#10294B",
-                "--crm-surface-base": "#F6F1E8",
-                "--crm-stroke-default": "#D6CFC4",
-                "--crm-stroke-faint": "#E4DDD2",
-              }
+            ? commercialLightSurfaceStyle
             : {
                 // O `SheetContent` base usa `bg-popover`; sobrescrevemos para a
                 // surface base do crm-v2 (consistência com o workspace).

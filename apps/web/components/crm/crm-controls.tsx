@@ -4,21 +4,21 @@ import { cn } from "@/lib/utils"
 
 /**
  * Filtros compartilhados do CRM: 36px, pill, 8px entre itens,
- * navy quando selecionado e branco com borda #D6CFC4 quando não.
+ * navy quando selecionado e borda comercial quando não.
  * Agenda, Leads e Pipeline usam o mesmo controle.
  * O padding usa `!` porque o reset `* { padding: 0 }` de globals.css
  * fica fora de camada e venceria o utilitário.
  */
-/** Campo de filtro claro: 36px, borda e texto da paleta Ávila. */
+/** Campo de filtro claro: 36px, borda e texto da paleta Ávila (tokens E12.2). */
 export const crmFilterFieldClass =
-  "h-9! rounded-lg border-[#D6CFC4]! bg-white! px-3! text-sm! text-[#10294B]! shadow-none placeholder:text-[#5C6578] dark:bg-white!"
+  "h-9! rounded-lg border-[var(--commercial-border)]! bg-[var(--commercial-card)]! px-3! text-sm! text-[var(--commercial-ink)]! shadow-none placeholder:text-[var(--commercial-muted)] dark:bg-[var(--commercial-card)]!"
 
 export function crmFilterChipClass(pressed: boolean) {
   return cn(
-    "inline-flex h-9 min-h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-3.5! text-[0.8125rem] leading-none font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#10294B]/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex h-9 min-h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border px-3.5! text-[0.8125rem] leading-none font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[var(--avila-navy-900)]/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
     pressed
-      ? "border-[#10294B] bg-[#10294B] text-[#F6F1E8]"
-      : "border-[#D6CFC4] bg-white text-[#10294B] hover:border-[#C09048] hover:bg-[#FBF6EF]",
+      ? "border-[var(--avila-navy-900)] bg-[var(--avila-navy-900)] text-[var(--avila-action-primary-foreground)]"
+      : "border-[var(--commercial-border)] bg-[var(--commercial-card)] text-[var(--commercial-ink)] hover:border-[var(--commercial-accent)] hover:bg-[var(--commercial-hover)]",
   )
 }
 
@@ -45,9 +45,9 @@ export function CrmFilterGroup({
   )
 }
 
-/** Card branco dos filtros: borda #D6CFC4, padding de 12px (igual a Leads). */
+/** Card branco dos filtros: borda comercial, padding de 12px (igual a Leads). */
 export const crmFilterCardClass =
-  "rounded-xl border border-[#D6CFC4] bg-white p-3! text-[#10294B] shadow-[0_1px_2px_rgb(16_41_75/0.04)] [&_label>span]:text-[#5C6578]"
+  "rounded-xl border border-[var(--commercial-border)] bg-[var(--commercial-card)] p-3! text-[var(--commercial-ink)] shadow-[var(--commercial-shadow)] [&_label>span]:text-[var(--commercial-muted)]"
 
 /**
  * Padding do `StatCard` light/compact. O `p-*` interno do card não tem `!`
@@ -58,11 +58,11 @@ export const crmStatCardClass = "px-4! py-3!"
 export type CrmBadgeTone = "neutral" | "info" | "success" | "warn" | "danger"
 
 const crmBadgeTones: Record<CrmBadgeTone, string> = {
-  neutral: "bg-[#F3EEE6] text-[#10294B]",
-  info: "bg-[#E7EEF6] text-[#1D3F68]",
-  success: "bg-[#E7F3EA] text-[#1F6B3A]",
-  warn: "bg-[#F8EFDF] text-[#8A6230]",
-  danger: "bg-[#F8E8E6] text-[#9F2D2D]",
+  neutral: "bg-[var(--crm-pill-neutral-bg)] text-[var(--crm-pill-neutral-fg)]",
+  info: "bg-[var(--crm-pill-info-bg)] text-[var(--crm-pill-info-fg)]",
+  success: "bg-[var(--crm-pill-success-bg)] text-[var(--crm-pill-success-fg)]",
+  warn: "bg-[var(--crm-pill-warn-bg)] text-[var(--crm-pill-warn-fg)]",
+  danger: "bg-[var(--crm-pill-danger-bg)] text-[var(--crm-pill-danger-fg)]",
 }
 
 /** Badge de status com as mesmas cores dos badges da Agenda. */

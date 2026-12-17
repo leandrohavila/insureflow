@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Loader2 } from "lucide-react"
+import { CheckCircle2, Loader2 } from "lucide-react"
 
 import { IntelligentFormStep } from "@/components/questionnaires/intelligent-form-step"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,7 @@ import {
   validateQuestionnaireAnswersForFinalize,
 } from "@/lib/questionnaires/questionnaire-field-validation"
 import { formFromVersionDefinition } from "@/lib/questionnaires/version-form"
+import { cn } from "@/lib/utils"
 
 type PublicQuestionnairePayload = {
   state: "open" | "completed"
@@ -188,10 +189,15 @@ export function PublicQuestionnaireForm({ token }: PublicQuestionnaireFormProps)
       await apiClient.patch(`/api/public/questionnaires/${encodeURIComponent(token)}`, {
         answers: visiblePayload("draft"),
       })
-      setNotice("Rascunho salvo. Você pode continuar por este mesmo link.")
+      setNotice("Progresso salvo. Você pode continuar por este mesmo link.")
     } catch (error) {
       setNotice(null)
-      setSummary(getErrorMessage(error, "Não foi possível salvar o rascunho."))
+      setSummary(
+        getErrorMessage(
+          error,
+          "Não foi possível salvar. Verifique a conexão e tente de novo.",
+        ),
+      )
     } finally {
       setBusy(false)
     }
@@ -230,72 +236,148 @@ export function PublicQuestionnaireForm({ token }: PublicQuestionnaireFormProps)
   }
 
   return (
-    <main className="avila-crm-canvas min-h-svh bg-[var(--avila-ivory)] text-[var(--avila-navy-900)]">
-      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
-        <header className="mb-4">
-          <p className="text-xs font-semibold tracking-[0.18em] text-[var(--avila-gold-600)] uppercase">
-            Ávila
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold">{branchLabel}</h1>
+    <main
+      className={cn(
+        "avila-crm-canvas min-h-svh text-[var(--commercial-ink)]",
+        "bg-[radial-gradient(120%_80%_at_50%_-10%,color-mix(in_srgb,var(--avila-gold-600)_18%,transparent),transparent_55%),var(--avila-ivory)]",
+      )}
+    >
+      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 sm:py-6">
+        <header className="mb-3 shrink-0 sm:mb-4">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-[var(--avila-gold-600)] uppercase sm:text-xs">
+                InsureFlow · Ávila
+              </p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--avila-navy-900)] sm:text-[1.75rem]">
+                {branchLabel}
+              </h1>
+            </div>
+            {payload?.versionNumber != null ? (
+              <span className="rounded-full border border-[var(--commercial-border)] bg-[var(--commercial-card)] px-2.5 py-1 text-[11px] font-medium text-[var(--commercial-muted)]">
+                v{payload.versionNumber}
+              </span>
+            ) : null}
+          </div>
           {payload?.state === "open" && payload.instructions ? (
-            <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--commercial-muted)]">
               {payload.instructions}
             </p>
           ) : null}
         </header>
 
-        <section className="flex min-h-[28rem] flex-1 flex-col overflow-hidden rounded-xl border border-border bg-[var(--avila-paper)] shadow-sm">
+        <section
+          className={cn(
+            "flex min-h-0 flex-1 flex-col overflow-hidden",
+            "rounded-2xl border border-[var(--commercial-border)] bg-[var(--avila-paper)] shadow-[var(--commercial-shadow)]",
+            "min-h-[min(36rem,calc(100svh-7.5rem))]",
+          )}
+        >
           {loading ? (
-            <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+            <div className="flex flex-1 items-center justify-center gap-2 p-6 text-sm text-[var(--commercial-muted)]">
               <Loader2 className="size-4 animate-spin" />
               Abrindo questionário…
             </div>
           ) : loadError ? (
-            <div className="space-y-2 p-6">
-              <h2 className="text-lg font-semibold">Link indisponível</h2>
-              <p className="text-sm text-muted-foreground">{loadError}</p>
+            <div className="space-y-2 p-5 sm:p-6">
+              <h2 className="text-lg font-semibold text-[var(--avila-navy-900)]">
+                Link indisponível
+              </h2>
+              <p className="text-sm text-[var(--commercial-muted)]">{loadError}</p>
             </div>
           ) : payload?.state === "completed" ? (
-            <div className="space-y-3 p-6">
-              <h2 className="text-lg font-semibold">Questionário enviado</h2>
-              <p className="text-sm text-muted-foreground">
-                Recebemos as respostas de {payload.title}. Não é necessário enviar de novo.
-              </p>
+            <div className="flex flex-1 flex-col justify-center gap-4 p-5 sm:p-8">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[var(--crm-pill-success-bg)] text-[var(--crm-pill-success-fg)]">
+                <CheckCircle2 className="size-7" />
+              </div>
+              <div className="space-y-2 text-center">
+                <h2 className="text-xl font-semibold text-[var(--avila-navy-900)]">
+                  Recebemos suas respostas
+                </h2>
+                <p className="mx-auto max-w-md text-sm leading-relaxed text-[var(--commercial-muted)]">
+                  Obrigado por preencher {payload.title}. Sua solicitação foi
+                  registrada com sucesso. Nossa equipe entrará em contato quando
+                  necessário — não é preciso enviar de novo.
+                </p>
+              </div>
             </div>
           ) : !form || !currentStep ? (
-            <div className="space-y-2 p-6">
-              <h2 className="text-lg font-semibold">Questionário indisponível</h2>
-              <p className="text-sm text-muted-foreground">
+            <div className="space-y-2 p-5 sm:p-6">
+              <h2 className="text-lg font-semibold text-[var(--avila-navy-900)]">
+                Questionário indisponível
+              </h2>
+              <p className="text-sm text-[var(--commercial-muted)]">
                 Este link não possui uma versão de formulário que possa ser preenchida.
               </p>
             </div>
           ) : confirming ? (
-            <div className="space-y-4 p-6">
-              <h2 className="text-lg font-semibold">Enviar respostas</h2>
-              <p className="text-sm text-muted-foreground">
-                Confira se as etapas estão corretas. O envio é definitivo e o link deixa de aceitar alterações.
-              </p>
-              {summary ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {summary}
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+                <h2 className="text-xl font-semibold text-[var(--avila-navy-900)]">
+                  Revisar e enviar
+                </h2>
+                <p className="text-sm leading-relaxed text-[var(--commercial-muted)]">
+                  Confira se as etapas estão corretas. O envio é definitivo e o
+                  link deixa de aceitar alterações.
                 </p>
-              ) : null}
-              <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setConfirming(false)}
-                >
-                  Voltar
-                </Button>
-                <Button type="button" variant="save" disabled={busy} onClick={() => void sendAnswers()}>
-                  Enviar respostas
-                </Button>
+                <ul className="space-y-2 rounded-xl border border-[var(--commercial-border)] bg-[var(--avila-ivory)] p-3.5 text-sm">
+                  <li>
+                    <span className="text-[var(--commercial-muted)]">Questionário:</span>{" "}
+                    <strong>{payload?.title ?? form.name}</strong>
+                  </li>
+                  <li>
+                    <span className="text-[var(--commercial-muted)]">Etapas:</span>{" "}
+                    <strong>{steps.length}</strong>
+                  </li>
+                  {payload?.versionNumber != null ? (
+                    <li>
+                      <span className="text-[var(--commercial-muted)]">Versão:</span>{" "}
+                      <strong>v{payload.versionNumber}</strong>
+                    </li>
+                  ) : null}
+                </ul>
+                {summary ? (
+                  <p
+                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-3! py-2.5! text-sm text-destructive"
+                    role="alert"
+                  >
+                    {summary}
+                  </p>
+                ) : null}
+              </div>
+              <div className="shrink-0 border-t border-[var(--commercial-border)] bg-[var(--commercial-card)] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="crmPrimary"
+                    className="min-h-12 w-full text-base"
+                    disabled={busy}
+                    onClick={() => void sendAnswers()}
+                  >
+                    {busy ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Enviando…
+                      </>
+                    ) : (
+                      "Enviar respostas"
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="crmSecondary"
+                    className="min-h-11 w-full"
+                    disabled={busy}
+                    onClick={() => setConfirming(false)}
+                  >
+                    Voltar
+                  </Button>
+                </div>
               </div>
             </div>
           ) : (
             <IntelligentFormStep
+              variant="public"
               title={payload?.title ?? form.name}
               intro={null}
               progressLabel={progress.label}

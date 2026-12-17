@@ -38,6 +38,8 @@ export function useLeadCaptureMetrics(options?: { enabled?: boolean }): {
     [context.data],
   )
 
+  /** Funil operacional: mesma agregação da listagem (sem somar BUs). */
+  const funnelQuery = useLeads(COUNT_FILTER, { enabled })
   const insuranceQuery = useLeads(
     { ...COUNT_FILTER, businessUnitId: insuranceBusinessUnitId ?? undefined },
     { enabled: enabled && Boolean(insuranceBusinessUnitId) },
@@ -64,23 +66,22 @@ export function useLeadCaptureMetrics(options?: { enabled?: boolean }): {
   const metrics = useMemo(
     () => ({
       ...computeLeadCaptureMetrics({
-        total: 0,
+        total: funnelQuery.data?.meta.total ?? 0,
         insurance: insuranceQuery.data?.meta.total ?? 0,
         realEstate: realEstateQuery.data?.meta.total ?? 0,
         customersInsurance: insuranceCustomers.data?.meta.total ?? 0,
         customersRealEstate: realEstateCustomers.data?.meta.total ?? 0,
-        insuranceCounts: insuranceQuery.data?.meta.counts,
-        realEstateCounts: realEstateQuery.data?.meta.counts,
+        counts: funnelQuery.data?.meta.counts,
       }),
       followUps: agendaQuery.data?.metrics.followUpsPending ?? 0,
     }),
     [
       agendaQuery.data?.metrics.followUpsPending,
+      funnelQuery.data?.meta.counts,
+      funnelQuery.data?.meta.total,
       insuranceCustomers.data?.meta.total,
-      insuranceQuery.data?.meta.counts,
       insuranceQuery.data?.meta.total,
       realEstateCustomers.data?.meta.total,
-      realEstateQuery.data?.meta.counts,
       realEstateQuery.data?.meta.total,
     ],
   )
@@ -88,6 +89,7 @@ export function useLeadCaptureMetrics(options?: { enabled?: boolean }): {
   const waitingForUnits = enabled && context.isLoading && !context.data
   const isLoading =
     waitingForUnits ||
+    (enabled && funnelQuery.isLoading) ||
     (enabled && Boolean(insuranceBusinessUnitId) && insuranceQuery.isLoading) ||
     (enabled && Boolean(realEstateBusinessUnitId) && realEstateQuery.isLoading) ||
     (enabled && Boolean(insuranceBusinessUnitId) && insuranceCustomers.isLoading) ||
@@ -99,6 +101,7 @@ export function useLeadCaptureMetrics(options?: { enabled?: boolean }): {
     enabled &&
     [
       context,
+      funnelQuery,
       insuranceQuery,
       realEstateQuery,
       insuranceCustomers,
