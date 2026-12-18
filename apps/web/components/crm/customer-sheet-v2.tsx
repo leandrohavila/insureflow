@@ -105,6 +105,8 @@ export function CustomerSheetV2({
       ariaLabel={`Cliente: ${customer.name}`}
       ariaDescription={`Carteira operacional do segurado ${customer.name}.`}
       width="default"
+      surface="light"
+      className="avila-crm-canvas [&_.text-sky-300]:text-[var(--crm-pill-info-fg)] [&_.crm-text-micro]:text-[#525b6d] [&_.grid.gap-px>div]:bg-[var(--card)]"
     >
       <EntitySheetShell.Header>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -118,7 +120,7 @@ export function CustomerSheetV2({
         </div>
 
         <div className="flex min-w-0 items-start gap-3">
-          <Avatar className="size-11 border border-white/10">
+          <Avatar className="size-11 border border-[var(--border)]">
             <AvatarFallback className="bg-primary/15 text-sm font-semibold text-primary">
               {customer.initials}
             </AvatarFallback>
@@ -145,7 +147,7 @@ export function CustomerSheetV2({
         <div className="crm-text-meta flex flex-wrap gap-x-4 gap-y-1">
           <span>Health {customer.healthScore}%</span>
           <span>{customer.dealIds.length} negócio(s)</span>
-          <span>Última interação {lastInteractionLabel}</span>
+          <span>{lastInteractionLabel}</span>
         </div>
       </EntitySheetShell.Header>
 

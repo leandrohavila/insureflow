@@ -1,5 +1,6 @@
 "use client"
 
+import type { ComponentProps } from "react"
 import Link from "next/link"
 import {
   AlertTriangle,
@@ -19,7 +20,11 @@ import {
   StatusPill,
 } from "@/components/crm/primitives"
 import { PlaceholderSection } from "@/components/crm/sheet-sections/placeholder-section"
-import { PropertyCell, PropertyGrid } from "@/components/crm/sheet-sections/deal-shared"
+import {
+  PropertyCell as SharedPropertyCell,
+  PropertyGrid,
+} from "@/components/crm/sheet-sections/deal-shared"
+import { cn } from "@/lib/utils"
 import { buildEntitySheetHref } from "@/lib/crm/entity-sheet-navigation"
 import {
   customerLifecycleLabel,
@@ -32,7 +37,10 @@ import {
   renewalStatusLabel,
   renewalUrgency,
 } from "@/lib/crm/customer-renewal"
-import { formatLastInteraction } from "@/lib/crm/last-interaction"
+import {
+  formatLastInteraction,
+  formatLastInteractionBesideLabel,
+} from "@/lib/crm/last-interaction"
 import { formatCurrency } from "@/lib/data-access/modules/crm"
 import type { CrmDeal } from "@/lib/data-access/modules/crm"
 import {
@@ -41,6 +49,23 @@ import {
   formatStoredPhone,
   stripDocumentDigits,
 } from "@/lib/documents/document"
+
+/**
+ * Células opacas no paper da ficha clara. O bege da grade (#e4ddd2)
+ * deixava #5c6578 em 4,34:1. O rótulo #525b6d fica em 5,06:1 nesse bege
+ * e em 6,68:1 no paper; o valor muted fica em 5,73:1 no paper.
+ */
+const customerFieldClass =
+  "bg-[var(--card)] [&_.crm-text-micro]:text-[#525b6d]"
+
+function PropertyCell(props: ComponentProps<typeof SharedPropertyCell>) {
+  return (
+    <SharedPropertyCell
+      {...props}
+      className={cn(customerFieldClass, props.className)}
+    />
+  )
+}
 
 export function CustomerLifecycleBadge({
   stage,
@@ -142,7 +167,7 @@ export function CustomerOverviewSection({
           <PropertyCell
             icon={CalendarClock}
             label="Última interação"
-            value={formatLastInteraction(customer.lastInteractionAt)}
+            value={formatLastInteractionBesideLabel(customer.lastInteractionAt)}
           />
         </PropertyGrid>
       </SectionPanel>
@@ -287,7 +312,7 @@ export function CustomerRelationshipsSection({
                     entityId: deal.id,
                     returnTo: `/crm/clientes?customer=${customer.id}&sheet=v2`,
                   })}
-                  className="flex items-center justify-between rounded-lg border px-3 py-2 transition hover:bg-white/[0.03]"
+                  className="flex items-center justify-between rounded-lg border px-3 py-2 transition hover:bg-[var(--commercial-hover)]"
                   style={{ borderColor: "var(--crm-stroke-faint)" }}
                 >
                   <span className="text-sm font-medium">{deal.title}</span>
