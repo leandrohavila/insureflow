@@ -13,6 +13,21 @@ export function formatLastInteraction(iso: string | null | undefined): string {
   return `Última interação há ${diffDays} dias`
 }
 
+const LAST_INTERACTION_PREFIX = "Última interação "
+
+/**
+ * Tempo da interação quando o rótulo "Última interação" já está visível.
+ * Sem data, mantém "Sem interação registrada".
+ */
+export function formatLastInteractionBesideLabel(
+  iso: string | null | undefined,
+): string {
+  const full = formatLastInteraction(iso)
+  if (!full.startsWith(LAST_INTERACTION_PREFIX)) return full
+  const rest = full.slice(LAST_INTERACTION_PREFIX.length)
+  return rest.charAt(0).toUpperCase() + rest.slice(1)
+}
+
 /** Versão compacta para cards do Kanban. */
 export function formatLastInteractionShort(iso: string | null | undefined): string {
   const full = formatLastInteraction(iso)
