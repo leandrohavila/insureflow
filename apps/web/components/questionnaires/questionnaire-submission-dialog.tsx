@@ -95,7 +95,7 @@ function DraftSaveIndicatorSlot({
     )
   } else if (status === "error") {
     content = (
-      <span className="inline-flex items-center gap-1.5 text-amber-300">
+      <span className="inline-flex items-center gap-1.5 text-[#8a5a12]">
         <CloudOff className="size-3 shrink-0" />
         {detail ?? "As respostas não foram salvas. Falha ao sincronizar com o servidor."}
       </span>
@@ -107,7 +107,7 @@ function DraftSaveIndicatorSlot({
   return (
     <div
       aria-live="polite"
-      className="min-h-5 min-w-0 text-xs text-muted-foreground sm:min-w-[14rem]"
+      className="min-h-5 min-w-0 text-xs text-[var(--commercial-muted)] sm:min-w-[14rem]"
     >
       {content}
     </div>
@@ -141,14 +141,14 @@ function QuestionnaireDialogFooter({
     <div
       role="group"
       aria-label="Ações do questionário"
-      className="-mx-4 -mb-4 mt-5 grid shrink-0 grid-cols-1 gap-3 border-t border-white/[0.08] bg-muted/50 p-4 sm:grid-cols-[minmax(14rem,1fr)_auto] sm:items-center"
+      className="grid shrink-0 grid-cols-1 gap-3 border-t border-[var(--commercial-border)] bg-[var(--commercial-card)] px-5 py-4 sm:grid-cols-[minmax(14rem,1fr)_auto] sm:items-center sm:px-6"
     >
       <DraftSaveIndicatorSlot
         status={status}
         lastSavedAt={lastSavedAt}
         detail={saveDetail}
       />
-      <div className="flex flex-wrap items-center justify-end gap-2 sm:justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <Button type="button" variant="outline" disabled={isBusy} onClick={onCancel}>
           Cancelar
         </Button>
@@ -178,16 +178,18 @@ function QuestionnaireDialogFooter({
 function SectionHeader({ section }: { section: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="h-px flex-1 bg-white/[0.08]" />
-      <span className="text-xs font-semibold text-muted-foreground">{section}</span>
-      <span className="h-px flex-1 bg-white/[0.08]" />
+      <span className="h-px flex-1 bg-[var(--commercial-border)]" />
+      <span className="text-xs font-semibold tracking-wide text-[var(--commercial-muted)] uppercase">
+        {section}
+      </span>
+      <span className="h-px flex-1 bg-[var(--commercial-border)]" />
     </div>
   )
 }
 
 function CompletionProgress({ percent }: { percent: number }) {
   return (
-    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+    <div className="h-1.5 overflow-hidden rounded-full bg-[var(--avila-navy-900)]/10">
       <div
         className={cn(
           "h-full rounded-full transition-all duration-300",
@@ -455,28 +457,31 @@ export function QuestionnaireSubmissionDialog({
         onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="flex max-h-[90svh] flex-col overflow-hidden border-white/[0.08] bg-background/95 sm:max-w-3xl">
+      <DialogContent className="avila-lead-surface flex max-h-[min(90svh,840px)] w-[min(760px,calc(100%-1.5rem))] max-w-none flex-col gap-0 overflow-hidden border border-[var(--border)] bg-[var(--avila-ivory)] p-0 text-[var(--avila-navy-900)] shadow-xl sm:max-w-[760px] [&_fieldset_label]:min-h-9! [&_fieldset_label]:flex-row! [&_fieldset_label]:items-center! [&_fieldset_label]:gap-3! [&_fieldset_label]:px-2! [&_fieldset_label]:py-2! [&_select]:px-3! [&_[data-slot=input]]:px-3! [&_[data-slot=input]]:py-1!">
         <form
           onSubmit={handleFinalize}
           className="flex min-h-0 flex-1 flex-col"
           noValidate
         >
-          <DialogHeader className="shrink-0 space-y-2">
-            <DialogTitle>Preencher questionário</DialogTitle>
-            <DialogDescription>
+          <DialogHeader className="shrink-0 gap-1.5 border-b border-[var(--commercial-border)] bg-[var(--commercial-card)] px-5 py-4 pr-12 sm:px-6">
+            <DialogTitle className="text-lg font-semibold tracking-tight text-[var(--avila-navy-900)]">
+              Preencher questionário
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-[var(--commercial-muted)]">
               Registro interno para {leadName || "lead selecionado"}. Campos
               obrigatórios: {completionPercent}% preenchidos.
             </DialogDescription>
+            <div className="pt-2">
+              <CompletionProgress percent={completionPercent} />
+            </div>
           </DialogHeader>
-
-          <CompletionProgress percent={completionPercent} />
 
           <div
             ref={scrollRootRef}
-            className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
+            className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6"
           >
-            <label className="space-y-2">
-              <span className="text-sm font-medium">Template</span>
+            <label className="gap-2">
+              <span className="text-sm font-medium text-[var(--avila-navy-900)]">Template</span>
               <select
                 value={templateId}
                 onChange={(event) => {
@@ -486,7 +491,7 @@ export function QuestionnaireSubmissionDialog({
                   formInteractionRef.current = "idle"
                 }}
                 disabled={suggestionQuery.isLoading || templates.length === 0}
-                className="flex h-9 w-full rounded-md border border-input bg-background/40 px-3 py-1 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="flex h-10 w-full rounded-lg border border-[var(--commercial-border)] bg-white px-3 py-2 text-sm text-[var(--avila-navy-900)] shadow-none outline-none transition-colors focus-visible:border-[var(--avila-navy-900)] focus-visible:ring-[3px] focus-visible:ring-[var(--avila-navy-900)]/20"
               >
                 <option value="">
                   {suggestion?.match === "unique"
@@ -500,17 +505,17 @@ export function QuestionnaireSubmissionDialog({
                 ))}
               </select>
               {suggestion?.match === "unique" ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-[var(--commercial-muted)]">
                   Questionário sugerido para o produto e a unidade deste lead.
                 </p>
               ) : null}
               {suggestion?.match === "ambiguous" ? (
-                <p className="text-xs text-amber-200">
+                <p className="text-xs text-[#8a5a12]">
                   Há mais de um questionário compatível. Escolha qual preencher.
                 </p>
               ) : null}
               {suggestion?.match === "none" ? (
-                <p className="text-xs text-amber-200">
+                <p className="text-xs text-[#8a5a12]">
                   {suggestion.reason === "missing_interest"
                     ? "Este lead não tem tipo de seguro definido. Escolha um template explicitamente."
                     : "Nenhum questionário ativo corresponde ao produto deste lead. Escolha um template explicitamente."}
@@ -519,7 +524,7 @@ export function QuestionnaireSubmissionDialog({
             </label>
 
             {autosave.isLoadingDraft ? (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <p className="flex items-center gap-2 text-sm text-[var(--commercial-muted)]">
                 <Loader2 className="size-4 animate-spin" />
                 Recuperando rascunho…
               </p>
@@ -545,7 +550,7 @@ export function QuestionnaireSubmissionDialog({
             {!suggestionQuery.isLoading &&
             !suggestionQuery.isError &&
             templates.length === 0 ? (
-              <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+              <p className="rounded-lg border border-[#e4c48a] bg-[#fbf6ef] p-3 text-sm text-[#8a5a12]">
                 Nenhum template ativo disponível. Ative um template antes de
                 preencher questionários.
               </p>
@@ -603,11 +608,11 @@ function QuestionnaireFieldGroups({
   fieldRefs: React.MutableRefObject<Record<string, HTMLElement | null>>
 }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {fieldGroups.map((group) => (
-        <section key={group.section} className="space-y-3">
+        <section key={group.section} className="space-y-4">
           <SectionHeader section={group.section} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             {group.fields.map((field) => (
               <QuestionnaireAnswerField
                 key={field.id}
