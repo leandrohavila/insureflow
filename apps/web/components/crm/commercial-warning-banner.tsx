@@ -27,8 +27,13 @@ export type CommercialWarningBannerProps = {
 
 const toneStyles: Record<CommercialWarningTone, string> = {
   warning:
-    "border-amber-400/35 bg-amber-500/10 text-amber-100 [&_p]:text-amber-100/90",
-  info: "border-sky-400/30 bg-sky-500/10 text-sky-100 [&_p]:text-sky-100/90",
+    "border-[color-mix(in_srgb,var(--crm-pill-warn-fg)_35%,transparent)] bg-[var(--crm-pill-warn-bg)] text-[var(--avila-navy-900)] [&_p]:text-[var(--avila-navy-900)]",
+  info: "border-[color-mix(in_srgb,var(--crm-pill-info-fg)_30%,transparent)] bg-[var(--crm-pill-info-bg)] text-[var(--avila-navy-900)] [&_p]:text-[var(--avila-navy-900)]",
+}
+
+const toneIconStyles: Record<CommercialWarningTone, string> = {
+  warning: "text-[var(--crm-pill-warn-fg)]",
+  info: "text-[var(--crm-pill-info-fg)]",
 }
 
 export function CommercialWarningBanner({
@@ -54,7 +59,10 @@ export function CommercialWarningBanner({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex gap-3">
-          <Icon className="mt-0.5 size-4 shrink-0 opacity-90" aria-hidden />
+          <Icon
+            className={cn("mt-0.5 size-4 shrink-0", toneIconStyles[tone])}
+            aria-hidden
+          />
           <div className="space-y-1">
             <p className="font-medium leading-snug">{title}</p>
             {description ? (
