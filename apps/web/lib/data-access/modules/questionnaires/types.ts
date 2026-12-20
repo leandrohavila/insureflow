@@ -168,6 +168,7 @@ export type QuestionnaireSubmissionTemplateSummary = {
   name: string;
   version: number;
   status: QuestionnaireTemplateStatus;
+  branch?: string | null;
 };
 
 export type QuestionnaireSubmissionLeadSummary = {

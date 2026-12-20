@@ -13,8 +13,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { getErrorMessage } from "@/lib/data-access"
-import type { Lead } from "@/lib/data-access/modules/leads"
+import type { Lead, LeadContextSubmission } from "@/lib/data-access/modules/leads"
 import { useLeadContext } from "@/lib/data-access/modules/leads"
+import { selectLeadDraftToResume } from "@/lib/questionnaires/resume-lead-draft"
 
 type ConvertLeadDialogProps = {
   lead: Lead | null
@@ -23,7 +24,10 @@ type ConvertLeadDialogProps = {
   error?: unknown
   onOpenChange: (open: boolean) => void
   onConvert: (lead: Lead) => void | Promise<void>
-  onContinueQuestionnaire: (lead: Lead) => void
+  onContinueQuestionnaire: (
+    lead: Lead,
+    draft: LeadContextSubmission | null,
+  ) => void
 }
 
 export function ConvertLeadDialog({
@@ -40,6 +44,9 @@ export function ConvertLeadDialog({
     contextQuery.data?.warnings.some(
       (warning) => warning.code === "draft_questionnaire",
     ),
+  )
+  const draftSubmission = selectLeadDraftToResume(
+    contextQuery.data?.submissions ?? [],
   )
 
   return (
@@ -96,7 +103,7 @@ export function ConvertLeadDialog({
               className="px-4!"
               disabled={pending}
               onClick={() => {
-                onContinueQuestionnaire(lead)
+                onContinueQuestionnaire(lead, draftSubmission)
                 onOpenChange(false)
               }}
             >
