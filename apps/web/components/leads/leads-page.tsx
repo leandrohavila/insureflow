@@ -98,6 +98,16 @@ import type {
 } from "@/lib/data-access/modules/leads"
 import type { QuestionnaireSubmission } from "@/lib/data-access/modules/questionnaires"
 import {
+  fetchQuestionnaireSubmission,
+  fetchQuestionnaireSubmissions,
+} from "@/lib/data-access/modules/questionnaires"
+import { questionnaireCanContinue } from "@/lib/questionnaires/lead-questionnaire-summary"
+import {
+  resolveSubmissionBranch,
+  selectLeadDraftToResume,
+  submissionBelongsToLead,
+} from "@/lib/questionnaires/resume-lead-draft"
+import {
   fetchLead,
   LEAD_STATUSES,
   useConvertLead,
@@ -316,6 +326,14 @@ export function LeadsPage() {
   const [page, setPage] = useState(1)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [questionnaireLead, setQuestionnaireLead] = useState<Lead | null>(null)
+  const [questionnaireResume, setQuestionnaireResume] = useState<{
+    submissionId: string
+    templateId: string
+  } | null>(null)
+  const [questionnaireResumeToast, setQuestionnaireResumeToast] = useState<
+    string | null
+  >(null)
+  const questionnaireResumeRequestRef = useRef(0)
   const [shareQuestionnaireLead, setShareQuestionnaireLead] =
     useState<Lead | null>(null)
   const [intelligentForm, setIntelligentForm] = useState<{
@@ -339,6 +357,7 @@ export function LeadsPage() {
   const previousDialogOpenRef = useRef(dialogOpen)
   const convertSubmitLockRef = useRef(false)
   const convertDialogEpochRef = useRef(0)
+  const convertDialogClosedRef = useRef(false)
   const [editingLead, setEditingLead] = useState<Lead | null>(null)
   const [detailLead, setDetailLead] = useState<Lead | null>(null)
   // Quando o flag ?sheet=v2 está ON e o usuário clica "Editar dados do lead"
@@ -553,6 +572,7 @@ export function LeadsPage() {
 
   const closeConvertDialog = useCallback(() => {
     convertDialogEpochRef.current += 1
+    convertDialogClosedRef.current = true
     setConvertTarget(null)
     setDialogOpen(false)
     setEditingLead(null)
@@ -560,11 +580,89 @@ export function LeadsPage() {
     syncLeadUrlParams({ lead: null, convert: null })
   }, [syncLeadUrlParams])
 
+  const resumeLeadDraft = useCallback(
+    async (
+      lead: Lead,
+      draftHint: { id: string; templateId: string } | null,
+      options?: { requireDraft?: boolean },
+    ) => {
+      const requestId = ++questionnaireResumeRequestRef.current
+      setQuestionnaireLead(null)
+      setQuestionnaireResume(null)
+      setIntelligentForm(null)
+
+      try {
+        let draft = draftHint
+        if (!draft) {
+          const list = await fetchQuestionnaireSubmissions({
+            leadId: lead.id,
+            page: 1,
+            limit: 20,
+          })
+          draft = selectLeadDraftToResume(list.data)
+        }
+
+        if (!draft) {
+          if (requestId !== questionnaireResumeRequestRef.current) return
+          if (options?.requireDraft) {
+            setQuestionnaireResumeToast(
+              "Não encontramos o questionário em rascunho deste lead.",
+            )
+            return
+          }
+          setQuestionnaireLead(lead)
+          return
+        }
+
+        const submission = await fetchQuestionnaireSubmission(draft.id)
+        if (requestId !== questionnaireResumeRequestRef.current) return
+
+        if (!submissionBelongsToLead(submission, lead.id)) {
+          setQuestionnaireResumeToast(
+            "O rascunho encontrado não pertence a este lead.",
+          )
+          return
+        }
+        if (!questionnaireCanContinue(submission.status)) {
+          setQuestionnaireResumeToast(
+            "Este questionário não está mais em rascunho.",
+          )
+          return
+        }
+
+        if (resolveSubmissionBranch(submission)) {
+          setIntelligentForm({
+            lead,
+            templateId: submission.templateId,
+            submissionId: submission.id,
+          })
+          return
+        }
+
+        setQuestionnaireResume({
+          submissionId: submission.id,
+          templateId: submission.templateId,
+        })
+        setQuestionnaireLead(lead)
+      } catch (error) {
+        if (requestId !== questionnaireResumeRequestRef.current) return
+        setQuestionnaireResumeToast(
+          getErrorMessage(
+            error,
+            "Não foi possível recuperar o questionário em rascunho.",
+          ),
+        )
+      }
+    },
+    [],
+  )
+
   const openConvertDialog = useCallback(
     (lead: Lead) => {
       // Fechamos o sheet/dialog ANTES de abrir o ConvertLeadDialog para evitar
       // stacking de portais (dois Sheets/Dialogs no mesmo eixo lateral). Mesmo
       // padrão usado pelo fluxo legado — apenas inclui o reset do flag local.
+      convertDialogClosedRef.current = false
       setDialogOpen(false)
       setEditingLead(null)
       setForceLegacyForm(false)
@@ -593,7 +691,11 @@ export function LeadsPage() {
     const convertId = searchParams.get("convert")
     const leadId = searchParams.get("lead")
     const deepLinkId = convertId ?? leadId
-    if (!deepLinkId) return
+    if (!deepLinkId) {
+      convertDialogClosedRef.current = false
+      return
+    }
+    if (convertId && convertDialogClosedRef.current) return
 
     const epoch = convertDialogEpochRef.current
     let cancelled = false
@@ -601,6 +703,7 @@ export function LeadsPage() {
       .then((lead) => {
         if (cancelled || epoch !== convertDialogEpochRef.current) return
         if (convertId) {
+          if (convertDialogClosedRef.current) return
           if (lead.status === "converted") {
             syncLeadUrlParams({ lead: null, convert: null })
             return
@@ -1098,7 +1201,9 @@ export function LeadsPage() {
                           deleteLead.mutate(lead.id)
                         }
                       },
-                      onQuestionnaire: setQuestionnaireLead,
+                      onQuestionnaire: (lead) => {
+                        void resumeLeadDraft(lead, null)
+                      },
                       onShareQuestionnaire: setShareQuestionnaireLead,
                       onOpenDeal: (dealId) =>
                         router.push(`/crm/negocios?deal=${dealId}`),
@@ -1119,6 +1224,7 @@ export function LeadsPage() {
       openConvertDialog,
       openLeadDetails,
       openLeadDialog,
+      resumeLeadDraft,
       router,
       session,
       stageByDealId,
@@ -1377,7 +1483,9 @@ export function LeadsPage() {
                     deleteLead.mutate(lead.id)
                   }
                 },
-                onQuestionnaire: setQuestionnaireLead,
+                onQuestionnaire: (lead) => {
+                  void resumeLeadDraft(lead, null)
+                },
                 onShareQuestionnaire: setShareQuestionnaireLead,
                 onOpenDeal: (dealId) =>
                   router.push(`/crm/negocios?deal=${dealId}`),
@@ -1708,7 +1816,7 @@ export function LeadsPage() {
                 setDialogOpen(false)
                 setEditingLead(null)
                 setForceLegacyForm(false)
-                setQuestionnaireLead(lead)
+                void resumeLeadDraft(lead, null)
               }}
               onViewSubmission={(submissionId) => {
                 // QuestionnaireSubmissionDetailSheet é Sheet lateral — sobrepõe
@@ -1813,9 +1921,9 @@ export function LeadsPage() {
                 convertSubmitLockRef.current = false
               }
             }}
-            onContinueQuestionnaire={(lead) => {
+            onContinueQuestionnaire={(lead, draft) => {
               closeConvertDialog()
-              setQuestionnaireLead(lead)
+              void resumeLeadDraft(lead, draft, { requireDraft: true })
             }}
           />
 
@@ -1835,8 +1943,13 @@ export function LeadsPage() {
             leadId={questionnaireLead?.id ?? null}
             leadName={questionnaireLead?.name}
             lead={questionnaireLead}
+            resumeSubmissionId={questionnaireResume?.submissionId ?? null}
+            resumeTemplateId={questionnaireResume?.templateId ?? null}
             onOpenChange={(open) => {
-              if (!open) setQuestionnaireLead(null)
+              if (!open) {
+                setQuestionnaireLead(null)
+                setQuestionnaireResume(null)
+              }
             }}
           />
 
@@ -1864,6 +1977,13 @@ export function LeadsPage() {
             onDismiss={() => setLeadCreateToast(null)}
             autoHideMs={4000}
             tone="success"
+          />
+          <ActionToast
+            open={questionnaireResumeToast !== null}
+            message={questionnaireResumeToast ?? ""}
+            onDismiss={() => setQuestionnaireResumeToast(null)}
+            autoHideMs={4000}
+            tone="danger"
           />
         </OperationalPageLayout>
       </ContentContainer>

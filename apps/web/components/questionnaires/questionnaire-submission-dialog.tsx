@@ -45,6 +45,8 @@ type QuestionnaireSubmissionDialogProps = {
   leadId: string | null
   leadName?: string | null
   lead?: LeadAnswerSource | null
+  resumeSubmissionId?: string | null
+  resumeTemplateId?: string | null
   onOpenChange: (open: boolean) => void
 }
 
@@ -211,6 +213,8 @@ export function QuestionnaireSubmissionDialog({
   leadId,
   leadName,
   lead,
+  resumeSubmissionId = null,
+  resumeTemplateId = null,
   onOpenChange,
 }: QuestionnaireSubmissionDialogProps) {
   const [templateId, setTemplateId] = useState("")
@@ -300,6 +304,7 @@ export function QuestionnaireSubmissionDialog({
     templateId,
     fields: orderedFields,
     answers,
+    resumeSubmissionId,
     onHydrate: handleHydrate,
   })
 
@@ -327,7 +332,15 @@ export function QuestionnaireSubmissionDialog({
   }, [open, resetFinalizeValidationUi])
 
   useEffect(() => {
-    if (!open || !leadId || !suggestion || suggestion.leadId !== leadId) return
+    if (!open || !leadId) return
+    if (resumeSubmissionId && resumeTemplateId) {
+      const resumeKey = `${leadId}:${resumeSubmissionId}`
+      if (appliedLeadRef.current === resumeKey) return
+      appliedLeadRef.current = resumeKey
+      setTemplateId(resumeTemplateId)
+      return
+    }
+    if (!suggestion || suggestion.leadId !== leadId) return
     if (appliedLeadRef.current === leadId) return
     appliedLeadRef.current = leadId
     if (suggestion.match === "unique" && suggestion.suggestedTemplateId) {
@@ -336,7 +349,7 @@ export function QuestionnaireSubmissionDialog({
     }
     setTemplateId("")
     setAnswers({})
-  }, [leadId, open, suggestion])
+  }, [leadId, open, resumeSubmissionId, resumeTemplateId, suggestion])
 
   useEffect(() => {
     if (formInteractionRef.current !== "finalize") return
